@@ -5188,9 +5188,20 @@ class _ProfilesScreenState extends State<ProfilesScreen>
     switch (_status) {
       // EsimCard: an ordinary SIM / no module ends up in one of these states.
       case ReaderStatus.unsupported:
+        return EsimCardModuleMissingState(
+          onRetry: _listProfiles,
+          errorCode: 'UNSUPPORTED_CARD',
+        );
       case ReaderStatus.araMFailed:
+        return EsimCardModuleMissingState(
+          onRetry: _listProfiles,
+          errorCode: 'ARA_M_FAILED',
+        );
       case ReaderStatus.noCard:
-        return EsimCardModuleMissingState(onRetry: _listProfiles);
+        return EsimCardModuleMissingState(
+          onRetry: _listProfiles,
+          errorCode: 'NO_CARD',
+        );
       case ReaderStatus.bleError:
         return BluetoothConnectionErrorState(
           error: _error?.toString(),
@@ -5653,6 +5664,8 @@ class _ProfilesScreenState extends State<ProfilesScreen>
                       ),
                     )
                   : null,
+              // EsimCard: support link always visible at the bottom.
+              bottomNavigationBar: const EsimCardSupportBar(),
             ),
           ],
         );

@@ -1,7 +1,10 @@
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'state_messages.dart';
+import '../../utils/error_codes.dart';
 
 /// EsimCard: shown instead of low-level errors (no Secure Element, ARA-M
 /// denied, unsupported card, no card) when there is no EsimCard module in the
@@ -9,16 +12,26 @@ import 'state_messages.dart';
 class EsimCardModuleMissingState extends StatelessWidget {
   final VoidCallback onRetry;
 
-  /// Optional raw error, shown in small print for support.
-  final String? technicalDetails;
+  /// Error code shown in small print for support screenshots.
+  final String? errorCode;
 
   const EsimCardModuleMissingState({
     super.key,
     required this.onRetry,
-    this.technicalDetails,
+    this.errorCode,
   });
 
   static const String shopUrl = 'https://esimcard.ru';
+  static const String supportUrl = 'https://t.me/EsimcardHelp_bot';
+
+  static Widget supportButton(bool ru) => OutlinedButton.icon(
+        onPressed: () => launchUrl(
+          Uri.parse(supportUrl),
+          mode: LaunchMode.externalApplication,
+        ),
+        icon: const Icon(Icons.support_agent_rounded, size: 18),
+        label: Text(ru ? 'Поддержка' : 'Support'),
+      );
 
   static bool _russian(BuildContext context) {
     const ruSpeaking = {'ru', 'kk', 'be', 'uk', 'uz', 'ky', 'hy', 'az', 'tg'};
@@ -31,17 +44,16 @@ class EsimCardModuleMissingState extends StatelessWidget {
     final ru = _russian(context);
 
     final title = ru ? 'Модуль EsimCard не найден' : 'EsimCard module not found';
-    var subtitle = ru
-        ? 'Вставьте модуль EsimCard в слот SIM-карты и нажмите «Повторить».\n\n'
-            'Приложение работает с модулем EsimCard. Обычные SIM-карты и '
-            'встроенная eSIM телефона не поддерживаются.'
-        : 'Insert the EsimCard module into the SIM slot and tap “Retry”.\n\n'
-            'This app works with the EsimCard module. Regular SIM cards and '
-            'the phone’s built-in eSIM are not supported.';
-    final details = technicalDetails?.trim();
-    if (details != null && details.isNotEmpty) {
-      subtitle += ru ? '\n\nТехническая информация: $details' : '\n\nDetails: $details';
-    }
+    // Texts agreed with Anton (09.12.2026). Technical details are not shown.
+    final subtitle = ru
+        ? 'Вставьте модуль EsimCard в SIM 1 и нажмите «Повторить».\n\n'
+            'Если модуль уже вставлен — закройте приложение (смахните из '
+            'списка открытых) и откройте снова. Если не помогло — '
+            'перезагрузите телефон или напишите в поддержку.'
+        : 'Insert the EsimCard module into SIM 1 and tap “Retry”.\n\n'
+            'If the module is already inserted, close the app (swipe it away '
+            'from recent apps) and open it again. If that does not help, '
+            'restart the phone or contact support.';
 
     return ColumnStateMessage(
       icon: Icon(
@@ -52,6 +64,7 @@ class EsimCardModuleMissingState extends StatelessWidget {
       iconContainerColor: theme.colorScheme.primary.withValues(alpha: 0.1),
       title: title,
       subtitle: subtitle,
+      footer: errorCode == null ? null : EsimCardErrorCode(code: errorCode!),
       actions: [
         ElevatedButton.icon(
           onPressed: onRetry,
@@ -73,4 +86,195 @@ class EsimCardModuleMissingState extends StatelessWidget {
       ],
     );
   }
+}
+
+
+/// EsimCard: the phone exposes no SIM slots to apps (no OMAPI access, e.g.
+/// Android 7–8 or a vendor firmware without it).
+class EsimCardPhoneUnsupportedState extends StatelessWidget {
+  final VoidCallback onRetry;
+  final String? errorCode;
+
+  const EsimCardPhoneUnsupportedState({
+    super.key,
+    required this.onRetry,
+    this.errorCode,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ru = EsimCardModuleMissingState._russian(context);
+
+    final title = ru ? 'Нет доступа к SIM-слоту' : 'No access to the SIM slot';
+    final subtitle = ru
+        ? 'Проверьте, что модуль EsimCard вставлен в SIM 1.\n\n'
+            'Закройте приложение (смахните из списка открытых) и откройте '
+            'снова. Если не помогло — перезагрузите телефон или напишите в '
+            'поддержку.'
+        : 'Make sure the EsimCard module is in SIM 1.\n\n'
+            'Close the app (swipe it away from recent apps) and open it again. '
+            'If that does not help, restart the phone or contact support.';
+
+    return ColumnStateMessage(
+      icon: Icon(
+        Icons.phonelink_lock_outlined,
+        size: 64,
+        color: theme.colorScheme.primary,
+      ),
+      iconContainerColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+      title: title,
+      subtitle: subtitle,
+      footer: errorCode == null ? null : EsimCardErrorCode(code: errorCode!),
+      actions: [
+        ElevatedButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh, size: 18),
+          label: Text(ru ? 'Повторить' : 'Retry'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: theme.colorScheme.primary,
+            foregroundColor: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// EsimCard: always-visible bar at the bottom of the main screen:
+/// [Telegram] Поддержка | [cart] Купить eSIM.
+class EsimCardSupportBar extends StatelessWidget {
+  const EsimCardSupportBar({super.key});
+
+  static const String tariffsUrl = 'https://esimcard.ru/esim';
+
+  Widget _half(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String url,
+  }) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: InkWell(
+        onTap: () => launchUrl(
+          Uri.parse(url),
+          mode: LaunchMode.externalApplication,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 20, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ru = EsimCardModuleMissingState._russian(context);
+    return SafeArea(
+      top: false,
+      child: Material(
+        color: theme.colorScheme.primary.withValues(alpha: 0.08),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              _half(
+                context,
+                icon: Icons.telegram,
+                label: ru ? 'Поддержка' : 'Support',
+                url: EsimCardModuleMissingState.supportUrl,
+              ),
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                indent: 10,
+                endIndent: 10,
+                color: theme.colorScheme.primary.withValues(alpha: 0.25),
+              ),
+              _half(
+                context,
+                icon: Icons.shopping_cart_outlined,
+                label: ru ? 'Купить eSIM' : 'Buy eSIM',
+                url: tariffsUrl,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// EsimCard: "Код: <code> · Android <version> · <model>" in small grey text,
+/// so a screenshot sent to support tells what happened.
+class EsimCardErrorCode extends StatelessWidget {
+  final String code;
+
+  const EsimCardErrorCode({super.key, required this.code});
+
+  static Future<String>? _device;
+
+  static Future<String> _deviceInfo() => _device ??= () async {
+        try {
+          final a = await DeviceInfoPlugin().androidInfo;
+          return 'Android ${a.version.release} · ${a.model}';
+        } catch (_) {
+          return '';
+        }
+      }();
+
+  @override
+  Widget build(BuildContext context) {
+    final ru = EsimCardModuleMissingState._russian(context);
+    final label = ru ? 'Код' : 'Code';
+    return FutureBuilder<String>(
+      future: _deviceInfo(),
+      builder: (context, snapshot) {
+        final device = snapshot.data ?? '';
+        final text =
+            device.isEmpty ? '$label: $code' : '$label: $code · $device';
+        return SelectableText(
+          text,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// EsimCard: short code for an error, from the app's own error names.
+String esimCardErrorCodeOf(Object error) {
+  if (error is AppException) {
+    return error.code.name.replaceFirst('ERROR_', '');
+  }
+  if (error is PlatformException) {
+    final msg = error.message?.trim();
+    return (msg == null || msg.isEmpty) ? error.code : '${error.code}: $msg';
+  }
+  final text = error.toString();
+  return text.length > 80 ? '${text.substring(0, 80)}…' : text;
 }

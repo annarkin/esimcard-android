@@ -65,7 +65,7 @@ class ErrorState extends StatelessWidget {
     if (_isModuleMissing(error)) {
       return EsimCardModuleMissingState(
         onRetry: onRetry,
-        technicalDetails: error.toString(),
+        errorCode: esimCardErrorCodeOf(error),
       );
     }
 

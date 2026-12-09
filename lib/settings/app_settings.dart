@@ -404,7 +404,8 @@ class AppSettings extends ChangeNotifier {
       _notifAutoSendDelete;
 
   bool _enableBleConnector = true;
-  bool get enableBleConnector => _enableBleConnector;
+  // EsimCard: Bluetooth readers are not used.
+  bool get enableBleConnector => false;
 
   bool _enableCcidConnector = true;
   bool get enableCcidConnector => _enableCcidConnector;
