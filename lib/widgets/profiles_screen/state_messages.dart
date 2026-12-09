@@ -602,7 +602,7 @@ class UnsupportedCardState extends StatelessWidget {
       actions: [
         OutlinedButton.icon(
           onPressed: () async {
-            final uri = Uri.parse("https://nekoko.lpa.ee/products");
+            final uri = Uri.parse("https://esimcard.ru");
             await launchUrl(uri, mode: LaunchMode.externalApplication);
           },
           icon: const Icon(Icons.devices_other_outlined, size: 18),
@@ -651,7 +651,7 @@ class AramFailedState extends StatelessWidget {
       actions: [
         OutlinedButton.icon(
           onPressed: () async {
-            final uri = Uri.parse("https://nekoko.lpa.ee/products");
+            final uri = Uri.parse("https://esimcard.ru");
             await launchUrl(uri, mode: LaunchMode.externalApplication);
           },
           icon: const Icon(Icons.devices_other_outlined, size: 18),

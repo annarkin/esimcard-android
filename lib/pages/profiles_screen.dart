@@ -39,6 +39,7 @@ import 'notifications_screen.dart';
 import '../pages/settings_page.dart';
 import '../pages/settings/remote_settings_page.dart';
 import 'profile_tag_manager_page.dart';
+import '../widgets/profiles_screen/esimcard_module_missing.dart';
 import '../widgets/profiles_screen/ble_scan_dialog.dart' as ble;
 import '../widgets/euicc_info_dialog.dart';
 import '../widgets/common/simple_dialog_container.dart';
@@ -5185,27 +5186,11 @@ class _ProfilesScreenState extends State<ProfilesScreen>
     }
 
     switch (_status) {
+      // EsimCard: an ordinary SIM / no module ends up in one of these states.
       case ReaderStatus.unsupported:
-        return UnsupportedCardState(
-          isTelephony: reader != null && _isTelephony(reader),
-          operatorIconBase64: _unsupportedOperatorIcon,
-          fallbackDetails: _unsupportedFallbackDetails,
-          onRetry: _listProfiles,
-          onAboutAram: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AramInfoPage()),
-          ),
-        );
       case ReaderStatus.araMFailed:
-        return AramFailedState(
-          onRetry: _listProfiles,
-          onAboutAram: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AramInfoPage()),
-          ),
-        );
       case ReaderStatus.noCard:
-        return NoCardDetectedState(onRefresh: _listProfiles);
+        return EsimCardModuleMissingState(onRetry: _listProfiles);
       case ReaderStatus.bleError:
         return BluetoothConnectionErrorState(
           error: _error?.toString(),
