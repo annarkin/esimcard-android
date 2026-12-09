@@ -141,9 +141,51 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
   }
 }
 
-/// EsimCard: always-visible support strip at the bottom of the main screen.
+/// EsimCard: always-visible bar at the bottom of the main screen:
+/// [Telegram] Поддержка | [cart] Купить eSIM.
 class EsimCardSupportBar extends StatelessWidget {
   const EsimCardSupportBar({super.key});
+
+  static const String tariffsUrl = 'https://esimcard.ru/esim';
+
+  Widget _half(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String url,
+  }) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: InkWell(
+        onTap: () => launchUrl(
+          Uri.parse(url),
+          mode: LaunchMode.externalApplication,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 20, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -153,46 +195,35 @@ class EsimCardSupportBar extends StatelessWidget {
       top: false,
       child: Material(
         color: theme.colorScheme.primary.withValues(alpha: 0.08),
-        child: InkWell(
-          onTap: () => launchUrl(
-            Uri.parse(EsimCardModuleMissingState.supportUrl),
-            mode: LaunchMode.externalApplication,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.support_agent_rounded,
-                  size: 22,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    ru ? 'Поддержка в Telegram' : 'Support on Telegram',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: theme.colorScheme.primary,
-                ),
-              ],
-            ),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              _half(
+                context,
+                icon: Icons.telegram,
+                label: ru ? 'Поддержка' : 'Support',
+                url: EsimCardModuleMissingState.supportUrl,
+              ),
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                indent: 10,
+                endIndent: 10,
+                color: theme.colorScheme.primary.withValues(alpha: 0.25),
+              ),
+              _half(
+                context,
+                icon: Icons.shopping_cart_outlined,
+                label: ru ? 'Купить eSIM' : 'Buy eSIM',
+                url: tariffsUrl,
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 }
-
 
 /// EsimCard: "Код: <code> · Android <version> · <model>" in small grey text,
 /// so a screenshot sent to support tells what happened.
