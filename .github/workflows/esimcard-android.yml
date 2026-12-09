@@ -10,6 +10,10 @@ on:
     branches: [esimcard]
     tags: ['esimcard-v*']
     paths-ignore: ['**.md', 'docs/**']
+  # Check build for pull requests: APK goes to the run's artifacts only, no release.
+  pull_request:
+    branches: [esimcard]
+    paths-ignore: ['**.md', 'docs/**']
 
 permissions:
   contents: write
