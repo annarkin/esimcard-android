@@ -103,17 +103,19 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
     final theme = Theme.of(context);
     final ru = EsimCardModuleMissingState._russian(context);
 
-    final title = ru
-        ? 'Телефон не даёт доступ к SIM-слоту'
-        : 'This phone does not allow access to the SIM slot';
+    final title = ru ? 'Нет доступа к SIM-слоту' : 'No access to the SIM slot';
     final subtitle = ru
-        ? 'Модуль EsimCard всё равно можно использовать:\n\n'
+        ? 'Перезагрузите телефон и откройте приложение снова — после сбоя '
+            'телефон иногда временно закрывает доступ к SIM-слоту.\n\n'
+            'Если не помогло, модуль EsimCard всё равно можно использовать:\n\n'
             '• Запишите eSIM на другом телефоне (Android 9 и новее), затем '
             'вставьте модуль в этот телефон. Переключать профили можно через '
             'SIM-меню телефона.\n'
             '• Докупите SIM-ридер и записывайте профили через него. '
             'С выбором ридера поможем в поддержке: Telegram @EsimcardHelp_bot.'
-        : 'You can still use the EsimCard module:\n\n'
+        : 'Restart the phone and open the app again — after a glitch the '
+            'phone sometimes temporarily blocks access to the SIM slot.\n\n'
+            'If that does not help, you can still use the EsimCard module:\n\n'
             '• Install eSIM on another phone (Android 9 or newer), then insert '
             'the module into this phone. Switch profiles from the phone’s SIM '
             'menu.\n'
