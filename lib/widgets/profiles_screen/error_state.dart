@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/apdu_exception.dart';
 import '../../utils/error_codes.dart';
 import 'state_messages.dart';
+import 'esimcard_module_missing.dart';
 
 /// Whether an error means the card needs to be physically re-seated.
 ///
@@ -22,6 +23,25 @@ bool _needsReplug(Object error) {
   return text.contains('SW=6985') ||
       text.contains('SW=6999') ||
       text.contains('temporarily unavailable');
+}
+
+/// EsimCard: errors that mean "no EsimCard module in this slot".
+bool _isModuleMissing(Object error) {
+  if (error is AppException) {
+    switch (error.code) {
+      case AppErrorCode.ERROR_CARD_NOT_PRESENT:
+      case AppErrorCode.ERROR_APPLICATION_NOT_FOUND:
+      case AppErrorCode.ERROR_OMAPI_SECURITYEXCEPTION:
+      case AppErrorCode.ERROR_OMAPI_PERMISSION_DENIED:
+        return true;
+      default:
+        break;
+    }
+  }
+  final text = error.toString();
+  return text.contains('Secure Element is not present') ||
+      text.contains('CONNECTION_FAILED') ||
+      text.contains('SecurityException');
 }
 
 /// Generic error state widget that shows different messages based on error type
@@ -41,6 +61,13 @@ class ErrorState extends StatelessWidget {
     String? subtitle;
     IconData icon;
     Color iconColor;
+
+    if (_isModuleMissing(error)) {
+      return EsimCardModuleMissingState(
+        onRetry: onRetry,
+        technicalDetails: error.toString(),
+      );
+    }
 
     if (_needsReplug(error)) {
       // 6985/6999 from the ISD-R mean the eUICC will not hand over its
