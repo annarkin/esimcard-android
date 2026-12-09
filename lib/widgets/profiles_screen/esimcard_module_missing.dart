@@ -33,11 +33,15 @@ class EsimCardModuleMissingState extends StatelessWidget {
     final title = ru ? 'Модуль EsimCard не найден' : 'EsimCard module not found';
     var subtitle = ru
         ? 'Вставьте модуль EsimCard в слот SIM-карты и нажмите «Повторить».\n\n'
-            'Приложение работает с модулем EsimCard. Обычные SIM-карты и '
-            'встроенная eSIM телефона не поддерживаются.'
+            'Если модуль уже вставлен, перезагрузите телефон. Если не помогло — '
+            'этот телефон не даёт доступ к модулю: запишите eSIM на другом '
+            'телефоне или через SIM-ридер.\n\n'
+            'Обычные SIM-карты и встроенная eSIM телефона не поддерживаются.'
         : 'Insert the EsimCard module into the SIM slot and tap “Retry”.\n\n'
-            'This app works with the EsimCard module. Regular SIM cards and '
-            'the phone’s built-in eSIM are not supported.';
+            'If the module is already inserted, restart the phone. If that does '
+            'not help, this phone does not allow access to the module: install '
+            'eSIM on another phone or with a SIM card reader.\n\n'
+            'Regular SIM cards and the phone’s built-in eSIM are not supported.';
     final details = technicalDetails?.trim();
     if (details != null && details.isNotEmpty) {
       subtitle += ru ? '\n\nТехническая информация: $details' : '\n\nDetails: $details';
@@ -69,6 +73,64 @@ class EsimCardModuleMissingState extends StatelessWidget {
           ),
           icon: const Icon(Icons.shopping_bag_outlined, size: 18),
           label: Text(ru ? 'Где купить модуль' : 'Get a module'),
+        ),
+      ],
+    );
+  }
+}
+
+
+/// EsimCard: the phone exposes no SIM slots to apps (no OMAPI access, e.g.
+/// Android 7–8 or a vendor firmware without it).
+class EsimCardPhoneUnsupportedState extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const EsimCardPhoneUnsupportedState({super.key, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ru = EsimCardModuleMissingState._russian(context);
+
+    final title = ru
+        ? 'Телефон не даёт доступ к SIM-слоту'
+        : 'This phone does not allow access to the SIM slot';
+    final subtitle = ru
+        ? 'Модуль EsimCard всё равно можно использовать:\n\n'
+            '• Запишите eSIM на другом телефоне (Android 9 и новее), затем '
+            'вставьте модуль в этот телефон.\n'
+            '• Докупите SIM-ридер и записывайте профили через него.'
+        : 'You can still use the EsimCard module:\n\n'
+            '• Install eSIM on another phone (Android 9 or newer), then insert '
+            'the module into this phone.\n'
+            '• Get a SIM card reader and install profiles with it.';
+
+    return ColumnStateMessage(
+      icon: Icon(
+        Icons.phonelink_lock_outlined,
+        size: 64,
+        color: theme.colorScheme.primary,
+      ),
+      iconContainerColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+      title: title,
+      subtitle: subtitle,
+      actions: [
+        ElevatedButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh, size: 18),
+          label: Text(ru ? 'Повторить' : 'Retry'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: theme.colorScheme.primary,
+            foregroundColor: Colors.white,
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => launchUrl(
+            Uri.parse(EsimCardModuleMissingState.shopUrl),
+            mode: LaunchMode.externalApplication,
+          ),
+          icon: const Icon(Icons.info_outline, size: 18),
+          label: Text(ru ? 'Подробнее' : 'Learn more'),
         ),
       ],
     );

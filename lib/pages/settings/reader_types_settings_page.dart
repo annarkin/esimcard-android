@@ -34,7 +34,6 @@ class ReaderTypesSettingsPage extends StatelessWidget {
                     if (!PlatformX.isWeb) _buildCcidConnectorSwitcher(context),
                     if (PlatformX.isWindows)
                       _buildPhoenixReaderSwitcher(context),
-                    if (!PlatformX.isLinux) _buildBleConnectorSwitcher(context),
                     _buildRemoteConnectorSwitcher(context),
                     if (PlatformX.isAndroid) ...[
                       _buildQrtrConnectorSwitcher(context),

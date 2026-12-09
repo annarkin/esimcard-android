@@ -11,6 +11,7 @@ import '../../utils/platform_adapter.dart';
 import '../common/loading_spinner.dart';
 import 'ble_scan_dialog.dart';
 import '../../adapter/composite_adapter.dart';
+import 'esimcard_module_missing.dart';
 
 /// Base widget for displaying state messages in the profiles screen.
 class ColumnStateMessage extends StatelessWidget {
@@ -239,6 +240,11 @@ class NoReadersState extends StatelessWidget {
           ],
         ),
       );
+    }
+
+    // EsimCard: on Android "no readers" means the phone exposes no SIM slots.
+    if (PlatformX.isAndroid) {
+      return EsimCardPhoneUnsupportedState(onRetry: () => onReadersLoaded());
     }
 
     return LayoutBuilder(
