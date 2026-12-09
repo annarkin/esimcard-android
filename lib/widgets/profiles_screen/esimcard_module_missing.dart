@@ -169,25 +169,14 @@ class EsimCardSupportBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: ru ? 'Нужна помощь? ' : 'Need help? ',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        TextSpan(
-                          text: ru
-                              ? 'Поддержка в Telegram @EsimcardHelp_bot'
-                              : 'Support on Telegram @EsimcardHelp_bot',
-                        ),
-                      ],
-                    ),
+                  child: Text(
+                    ru ? 'Поддержка в Telegram' : 'Support on Telegram',
                     style: TextStyle(
                       fontSize: 14,
+                      fontWeight: FontWeight.w600,
                       color: theme.colorScheme.onSurface,
                     ),
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
