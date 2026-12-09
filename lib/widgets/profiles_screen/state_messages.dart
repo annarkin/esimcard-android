@@ -21,6 +21,9 @@ class ColumnStateMessage extends StatelessWidget {
   final List<Widget>? actions;
   final Color? iconContainerColor;
 
+  /// EsimCard: optional small widget under the actions (error code line).
+  final Widget? footer;
+
   const ColumnStateMessage({
     super.key,
     required this.icon,
@@ -28,6 +31,7 @@ class ColumnStateMessage extends StatelessWidget {
     this.subtitle,
     this.actions,
     this.iconContainerColor,
+    this.footer,
   });
 
   @override
@@ -80,6 +84,10 @@ class ColumnStateMessage extends StatelessWidget {
                 alignment: WrapAlignment.center,
                 children: actions!,
               ),
+            ],
+            if (footer != null) ...[
+              const SizedBox(height: 24),
+              footer!,
             ],
           ],
         ),
@@ -244,7 +252,10 @@ class NoReadersState extends StatelessWidget {
 
     // EsimCard: on Android "no readers" means the phone exposes no SIM slots.
     if (PlatformX.isAndroid) {
-      return EsimCardPhoneUnsupportedState(onRetry: () => onReadersLoaded());
+      return EsimCardPhoneUnsupportedState(
+        onRetry: () => onReadersLoaded(),
+        errorCode: 'NO_READERS',
+      );
     }
 
     return LayoutBuilder(

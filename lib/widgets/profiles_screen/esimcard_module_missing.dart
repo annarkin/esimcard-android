@@ -1,7 +1,10 @@
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'state_messages.dart';
+import '../../utils/error_codes.dart';
 
 /// EsimCard: shown instead of low-level errors (no Secure Element, ARA-M
 /// denied, unsupported card, no card) when there is no EsimCard module in the
@@ -9,13 +12,13 @@ import 'state_messages.dart';
 class EsimCardModuleMissingState extends StatelessWidget {
   final VoidCallback onRetry;
 
-  /// Optional raw error, shown in small print for support.
-  final String? technicalDetails;
+  /// Error code shown in small print for support screenshots.
+  final String? errorCode;
 
   const EsimCardModuleMissingState({
     super.key,
     required this.onRetry,
-    this.technicalDetails,
+    this.errorCode,
   });
 
   static const String shopUrl = 'https://esimcard.ru';
@@ -67,6 +70,7 @@ class EsimCardModuleMissingState extends StatelessWidget {
       iconContainerColor: theme.colorScheme.primary.withValues(alpha: 0.1),
       title: title,
       subtitle: subtitle,
+      footer: errorCode == null ? null : EsimCardErrorCode(code: errorCode!),
       actions: [
         ElevatedButton.icon(
           onPressed: onRetry,
@@ -96,8 +100,13 @@ class EsimCardModuleMissingState extends StatelessWidget {
 /// Android 7–8 or a vendor firmware without it).
 class EsimCardPhoneUnsupportedState extends StatelessWidget {
   final VoidCallback onRetry;
+  final String? errorCode;
 
-  const EsimCardPhoneUnsupportedState({super.key, required this.onRetry});
+  const EsimCardPhoneUnsupportedState({
+    super.key,
+    required this.onRetry,
+    this.errorCode,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +137,7 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
       iconContainerColor: theme.colorScheme.primary.withValues(alpha: 0.1),
       title: title,
       subtitle: subtitle,
+      footer: errorCode == null ? null : EsimCardErrorCode(code: errorCode!),
       actions: [
         ElevatedButton.icon(
           onPressed: onRetry,
@@ -205,4 +215,59 @@ class EsimCardSupportBar extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// EsimCard: "Код: <code> · Android <version> · <model>" in small grey text,
+/// so a screenshot sent to support tells what happened.
+class EsimCardErrorCode extends StatelessWidget {
+  final String code;
+
+  const EsimCardErrorCode({super.key, required this.code});
+
+  static Future<String>? _device;
+
+  static Future<String> _deviceInfo() => _device ??= () async {
+        try {
+          final a = await DeviceInfoPlugin().androidInfo;
+          return 'Android ${a.version.release} · ${a.model}';
+        } catch (_) {
+          return '';
+        }
+      }();
+
+  @override
+  Widget build(BuildContext context) {
+    final ru = EsimCardModuleMissingState._russian(context);
+    final label = ru ? 'Код' : 'Code';
+    return FutureBuilder<String>(
+      future: _deviceInfo(),
+      builder: (context, snapshot) {
+        final device = snapshot.data ?? '';
+        final text =
+            device.isEmpty ? '$label: $code' : '$label: $code · $device';
+        return SelectableText(
+          text,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// EsimCard: short code for an error, from the app's own error names.
+String esimCardErrorCodeOf(Object error) {
+  if (error is AppException) {
+    return error.code.name.replaceFirst('ERROR_', '');
+  }
+  if (error is PlatformException) {
+    final msg = error.message?.trim();
+    return (msg == null || msg.isEmpty) ? error.code : '${error.code}: $msg';
+  }
+  final text = error.toString();
+  return text.length > 80 ? '${text.substring(0, 80)}…' : text;
 }
