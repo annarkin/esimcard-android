@@ -115,13 +115,16 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
 
     final title = ru ? 'Нет доступа к SIM-слоту' : 'No access to the SIM slot';
     final subtitle = ru
-        ? 'Полностью закройте приложение (смахните его из списка открытых '
+        ? 'Проверьте, что модуль EsimCard вставлен в первый слот SIM-карты '
+            '(SIM 1).\n\n'
+            'Полностью закройте приложение (смахните его из списка открытых '
             'приложений) и откройте снова — после сбоя телефон иногда временно '
             'закрывает доступ к SIM-слоту. Если не помогло — перезагрузите '
             'телефон.\n\n'
             'Если и это не помогло — напишите нам в поддержку: подскажем, как '
             'пользоваться модулем EsimCard на вашем телефоне.'
-        : 'Fully close the app (swipe it away from recent apps) and open it '
+        : 'Make sure the EsimCard module is in the first SIM slot (SIM 1).\n\n'
+            'Fully close the app (swipe it away from recent apps) and open it '
             'again — after a glitch the phone sometimes temporarily blocks '
             'access to the SIM slot. If that does not help, restart the '
             'phone.\n\n'
