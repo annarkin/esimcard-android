@@ -5653,6 +5653,8 @@ class _ProfilesScreenState extends State<ProfilesScreen>
                       ),
                     )
                   : null,
+              // EsimCard: support link always visible at the bottom.
+              bottomNavigationBar: const EsimCardSupportBar(),
             ),
           ],
         );

@@ -152,3 +152,66 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
     );
   }
 }
+
+/// EsimCard: always-visible support strip at the bottom of the main screen.
+class EsimCardSupportBar extends StatelessWidget {
+  const EsimCardSupportBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ru = EsimCardModuleMissingState._russian(context);
+    return SafeArea(
+      top: false,
+      child: Material(
+        color: theme.colorScheme.primary.withValues(alpha: 0.08),
+        child: InkWell(
+          onTap: () => launchUrl(
+            Uri.parse(EsimCardModuleMissingState.supportUrl),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.support_agent_rounded,
+                  size: 22,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: ru ? 'Нужна помощь? ' : 'Need help? ',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        TextSpan(
+                          text: ru
+                              ? 'Поддержка в Telegram @EsimcardHelp_bot'
+                              : 'Support on Telegram @EsimcardHelp_bot',
+                        ),
+                      ],
+                    ),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: theme.colorScheme.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
