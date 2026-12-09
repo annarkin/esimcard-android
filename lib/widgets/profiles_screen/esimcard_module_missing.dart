@@ -46,20 +46,14 @@ class EsimCardModuleMissingState extends StatelessWidget {
     final title = ru ? 'Модуль EsimCard не найден' : 'EsimCard module not found';
     // Texts agreed with Anton (09.12.2026). Technical details are not shown.
     final subtitle = ru
-        ? 'Вставьте модуль EsimCard в первый слот SIM-карты (SIM 1) и нажмите '
-            '«Повторить».\n\n'
-            'Если модуль уже вставлен, полностью закройте приложение (смахните '
-            'его из списка открытых приложений) и откройте снова. Если не '
-            'помогло — перезагрузите телефон. Если и это не помогло — напишите '
-            'нам в поддержку, подскажем, как быть дальше.\n\n'
-            'Обычные SIM-карты и встроенная eSIM телефона не поддерживаются.'
-        : 'Insert the EsimCard module into the first SIM slot (SIM 1) and tap '
-            '“Retry”.\n\n'
-            'If the module is already inserted, fully close the app (swipe it '
-            'away from recent apps) and open it again. If that does not help, '
-            'restart the phone. If it still does not work, contact our support '
-            '— we will help.\n\n'
-            'Regular SIM cards and the phone’s built-in eSIM are not supported.';
+        ? 'Вставьте модуль EsimCard в SIM 1 и нажмите «Повторить».\n\n'
+            'Если модуль уже вставлен — закройте приложение (смахните из '
+            'списка открытых) и откройте снова. Если не помогло — '
+            'перезагрузите телефон или напишите в поддержку.'
+        : 'Insert the EsimCard module into SIM 1 and tap “Retry”.\n\n'
+            'If the module is already inserted, close the app (swipe it away '
+            'from recent apps) and open it again. If that does not help, '
+            'restart the phone or contact support.';
 
     return ColumnStateMessage(
       icon: Icon(
@@ -89,7 +83,6 @@ class EsimCardModuleMissingState extends StatelessWidget {
           icon: const Icon(Icons.shopping_bag_outlined, size: 18),
           label: Text(ru ? 'Где купить модуль' : 'Get a module'),
         ),
-        supportButton(ru),
       ],
     );
   }
@@ -115,21 +108,13 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
 
     final title = ru ? 'Нет доступа к SIM-слоту' : 'No access to the SIM slot';
     final subtitle = ru
-        ? 'Проверьте, что модуль EsimCard вставлен в первый слот SIM-карты '
-            '(SIM 1).\n\n'
-            'Полностью закройте приложение (смахните его из списка открытых '
-            'приложений) и откройте снова — после сбоя телефон иногда временно '
-            'закрывает доступ к SIM-слоту. Если не помогло — перезагрузите '
-            'телефон.\n\n'
-            'Если и это не помогло — напишите нам в поддержку: подскажем, как '
-            'пользоваться модулем EsimCard на вашем телефоне.'
-        : 'Make sure the EsimCard module is in the first SIM slot (SIM 1).\n\n'
-            'Fully close the app (swipe it away from recent apps) and open it '
-            'again — after a glitch the phone sometimes temporarily blocks '
-            'access to the SIM slot. If that does not help, restart the '
-            'phone.\n\n'
-            'If it still does not work, contact our support: we will help you '
-            'use the EsimCard module on your phone.';
+        ? 'Проверьте, что модуль EsimCard вставлен в SIM 1.\n\n'
+            'Закройте приложение (смахните из списка открытых) и откройте '
+            'снова. Если не помогло — перезагрузите телефон или напишите в '
+            'поддержку.'
+        : 'Make sure the EsimCard module is in SIM 1.\n\n'
+            'Close the app (swipe it away from recent apps) and open it again. '
+            'If that does not help, restart the phone or contact support.';
 
     return ColumnStateMessage(
       icon: Icon(
@@ -151,7 +136,6 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
             foregroundColor: Colors.white,
           ),
         ),
-        EsimCardModuleMissingState.supportButton(ru),
       ],
     );
   }
