@@ -19,6 +19,16 @@ class EsimCardModuleMissingState extends StatelessWidget {
   });
 
   static const String shopUrl = 'https://esimcard.ru';
+  static const String supportUrl = 'https://t.me/EsimcardHelp_bot';
+
+  static Widget supportButton(bool ru) => OutlinedButton.icon(
+        onPressed: () => launchUrl(
+          Uri.parse(supportUrl),
+          mode: LaunchMode.externalApplication,
+        ),
+        icon: const Icon(Icons.support_agent_rounded, size: 18),
+        label: Text(ru ? 'Поддержка' : 'Support'),
+      );
 
   static bool _russian(BuildContext context) {
     const ruSpeaking = {'ru', 'kk', 'be', 'uk', 'uz', 'ky', 'hy', 'az', 'tg'};
@@ -74,6 +84,7 @@ class EsimCardModuleMissingState extends StatelessWidget {
           icon: const Icon(Icons.shopping_bag_outlined, size: 18),
           label: Text(ru ? 'Где купить модуль' : 'Get a module'),
         ),
+        supportButton(ru),
       ],
     );
   }
@@ -98,12 +109,16 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
     final subtitle = ru
         ? 'Модуль EsimCard всё равно можно использовать:\n\n'
             '• Запишите eSIM на другом телефоне (Android 9 и новее), затем '
-            'вставьте модуль в этот телефон.\n'
-            '• Докупите SIM-ридер и записывайте профили через него.'
+            'вставьте модуль в этот телефон. Переключать профили можно через '
+            'SIM-меню телефона.\n'
+            '• Докупите SIM-ридер и записывайте профили через него. '
+            'С выбором ридера поможем в поддержке: Telegram @EsimcardHelp_bot.'
         : 'You can still use the EsimCard module:\n\n'
             '• Install eSIM on another phone (Android 9 or newer), then insert '
-            'the module into this phone.\n'
-            '• Get a SIM card reader and install profiles with it.';
+            'the module into this phone. Switch profiles from the phone’s SIM '
+            'menu.\n'
+            '• Get a SIM card reader and install profiles with it. Our support '
+            'will help you choose one: Telegram @EsimcardHelp_bot.';
 
     return ColumnStateMessage(
       icon: Icon(
@@ -132,6 +147,7 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
           icon: const Icon(Icons.info_outline, size: 18),
           label: Text(ru ? 'Подробнее' : 'Learn more'),
         ),
+        EsimCardModuleMissingState.supportButton(ru),
       ],
     );
   }
