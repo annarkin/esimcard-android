@@ -41,21 +41,22 @@ class EsimCardModuleMissingState extends StatelessWidget {
     final ru = _russian(context);
 
     final title = ru ? 'Модуль EsimCard не найден' : 'EsimCard module not found';
-    var subtitle = ru
-        ? 'Вставьте модуль EsimCard в слот SIM-карты и нажмите «Повторить».\n\n'
-            'Если модуль уже вставлен, перезагрузите телефон. Если не помогло — '
-            'этот телефон не даёт доступ к модулю: запишите eSIM на другом '
-            'телефоне или через SIM-ридер.\n\n'
+    // Texts agreed with Anton (09.12.2026). Technical details are not shown.
+    final subtitle = ru
+        ? 'Вставьте модуль EsimCard в первый слот SIM-карты (SIM 1) и нажмите '
+            '«Повторить».\n\n'
+            'Если модуль уже вставлен, полностью закройте приложение (смахните '
+            'его из списка открытых приложений) и откройте снова. Если не '
+            'помогло — перезагрузите телефон. Если и это не помогло — напишите '
+            'нам в поддержку, подскажем, как быть дальше.\n\n'
             'Обычные SIM-карты и встроенная eSIM телефона не поддерживаются.'
-        : 'Insert the EsimCard module into the SIM slot and tap “Retry”.\n\n'
-            'If the module is already inserted, restart the phone. If that does '
-            'not help, this phone does not allow access to the module: install '
-            'eSIM on another phone or with a SIM card reader.\n\n'
+        : 'Insert the EsimCard module into the first SIM slot (SIM 1) and tap '
+            '“Retry”.\n\n'
+            'If the module is already inserted, fully close the app (swipe it '
+            'away from recent apps) and open it again. If that does not help, '
+            'restart the phone. If it still does not work, contact our support '
+            '— we will help.\n\n'
             'Regular SIM cards and the phone’s built-in eSIM are not supported.';
-    final details = technicalDetails?.trim();
-    if (details != null && details.isNotEmpty) {
-      subtitle += ru ? '\n\nТехническая информация: $details' : '\n\nDetails: $details';
-    }
 
     return ColumnStateMessage(
       icon: Icon(
@@ -105,22 +106,18 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
 
     final title = ru ? 'Нет доступа к SIM-слоту' : 'No access to the SIM slot';
     final subtitle = ru
-        ? 'Перезагрузите телефон и откройте приложение снова — после сбоя '
-            'телефон иногда временно закрывает доступ к SIM-слоту.\n\n'
-            'Если не помогло, модуль EsimCard всё равно можно использовать:\n\n'
-            '• Запишите eSIM на другом телефоне (Android 9 и новее), затем '
-            'вставьте модуль в этот телефон. Переключать профили можно через '
-            'SIM-меню телефона.\n'
-            '• Докупите SIM-ридер и записывайте профили через него. '
-            'С выбором ридера поможем в поддержке: Telegram @EsimcardHelp_bot.'
-        : 'Restart the phone and open the app again — after a glitch the '
-            'phone sometimes temporarily blocks access to the SIM slot.\n\n'
-            'If that does not help, you can still use the EsimCard module:\n\n'
-            '• Install eSIM on another phone (Android 9 or newer), then insert '
-            'the module into this phone. Switch profiles from the phone’s SIM '
-            'menu.\n'
-            '• Get a SIM card reader and install profiles with it. Our support '
-            'will help you choose one: Telegram @EsimcardHelp_bot.';
+        ? 'Полностью закройте приложение (смахните его из списка открытых '
+            'приложений) и откройте снова — после сбоя телефон иногда временно '
+            'закрывает доступ к SIM-слоту. Если не помогло — перезагрузите '
+            'телефон.\n\n'
+            'Если и это не помогло — напишите нам в поддержку: подскажем, как '
+            'пользоваться модулем EsimCard на вашем телефоне.'
+        : 'Fully close the app (swipe it away from recent apps) and open it '
+            'again — after a glitch the phone sometimes temporarily blocks '
+            'access to the SIM slot. If that does not help, restart the '
+            'phone.\n\n'
+            'If it still does not work, contact our support: we will help you '
+            'use the EsimCard module on your phone.';
 
     return ColumnStateMessage(
       icon: Icon(
@@ -140,14 +137,6 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
             backgroundColor: theme.colorScheme.primary,
             foregroundColor: Colors.white,
           ),
-        ),
-        OutlinedButton.icon(
-          onPressed: () => launchUrl(
-            Uri.parse(EsimCardModuleMissingState.shopUrl),
-            mode: LaunchMode.externalApplication,
-          ),
-          icon: const Icon(Icons.info_outline, size: 18),
-          label: Text(ru ? 'Подробнее' : 'Learn more'),
         ),
         EsimCardModuleMissingState.supportButton(ru),
       ],

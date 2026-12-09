@@ -63,10 +63,7 @@ class ErrorState extends StatelessWidget {
     Color iconColor;
 
     if (_isModuleMissing(error)) {
-      return EsimCardModuleMissingState(
-        onRetry: onRetry,
-        technicalDetails: error.toString(),
-      );
+      return EsimCardModuleMissingState(onRetry: onRetry);
     }
 
     if (_needsReplug(error)) {
