@@ -32,6 +32,8 @@ class _EsimCardCompatibilityCheckPageState
 
   _Status _status = _Status.checking;
   List<String> _accessibleSlots = const [];
+  bool _usbHost = false;
+  String _carrier = '';
   String _device = '';
 
   @override
@@ -45,7 +47,13 @@ class _EsimCardCompatibilityCheckPageState
     try {
       final a = await DeviceInfoPlugin().androidInfo;
       if (!mounted) return;
-      setState(() => _device = '${a.model} · Android ${a.version.release}');
+      final brand = a.brand.isEmpty
+          ? ''
+          : '${a.brand[0].toUpperCase()}${a.brand.substring(1)} ';
+      setState(
+        () => _device =
+            '$brand${a.model} (${a.device}) · Android ${a.version.release}',
+      );
     } catch (_) {}
   }
 
@@ -56,6 +64,8 @@ class _EsimCardCompatibilityCheckPageState
     setState(() => _status = _Status.checking);
     var status = _Status.partial;
     var slots = <String>[];
+    var usbHost = false;
+    var carrier = '';
     try {
       final raw = await _channel.invokeMethod<dynamic>('checkCompatibility');
       final map = Map<String, dynamic>.from(raw as Map);
@@ -66,6 +76,8 @@ class _EsimCardCompatibilityCheckPageState
         for (final s in list)
           if (s['state'] == 'access') _slotLabel('${s['name']}'),
       ];
+      usbHost = map['usbHost'] == true;
+      carrier = '${map['carrier'] ?? ''}'.trim();
       status = switch (map['status']) {
         'compatible' => _Status.compatible,
         'busy' => _Status.busy,
@@ -79,6 +91,8 @@ class _EsimCardCompatibilityCheckPageState
     setState(() {
       _status = status;
       _accessibleSlots = slots;
+      _usbHost = usbHost;
+      _carrier = carrier;
     });
   }
 
@@ -148,14 +162,32 @@ class _EsimCardCompatibilityCheckPageState
         icon = Icons.close_rounded;
         color = Colors.red;
         title = ru ? 'Телефон подходит частично' : 'Your phone is partly compatible';
-        text = ru
-            ? 'Скорее всего, на этом телефоне модулем можно только переключать '
-                'профили через SIM-меню. Записывать eSIM — на другом телефоне или '
-                'через SIM-ридер.\n\n'
-                'Если в телефоне нет SIM-карты — вставьте любую и проверьте ещё раз.'
-            : 'On this phone you can most likely only switch profiles from the SIM '
-                'menu. Install eSIM on another phone or with a SIM card reader.\n\n'
-                'If there is no SIM card in the phone, insert any SIM and check again.';
+        if (_usbHost) {
+          text = ru
+              ? 'Скорее всего, на этом телефоне модуль нельзя записать через слот '
+                  'SIM. Варианты:\n'
+                  '• подключите SIM-ридер к телефону через USB-переходник и '
+                  'записывайте eSIM прямо в приложении;\n'
+                  '• или запишите eSIM на другом телефоне.\n\n'
+                  'Переключать профили можно через SIM-меню телефона.\n'
+                  'Если в телефоне нет SIM-карты — вставьте любую и проверьте ещё раз.'
+              : 'On this phone the module most likely cannot be written through the '
+                  'SIM slot. Options:\n'
+                  '• connect a SIM card reader to the phone with a USB adapter and '
+                  'install eSIM right in the app;\n'
+                  '• or install eSIM on another phone.\n\n'
+                  'You can switch profiles from the phone’s SIM menu.\n'
+                  'If there is no SIM card in the phone, insert any SIM and check again.';
+        } else {
+          text = ru
+              ? 'Скорее всего, на этом телефоне на модуле EsimCard можно только '
+                  'переключать профили через SIM-меню. Записывать eSIM — на другом '
+                  'телефоне или через SIM-ридер.\n'
+                  'Если в телефоне нет SIM-карты — вставьте любую и проверьте ещё раз.'
+              : 'On this phone you can most likely only switch EsimCard module profiles '
+                  'from the SIM menu. Install eSIM on another phone or with a SIM card reader.\n'
+                  'If there is no SIM card in the phone, insert any SIM and check again.';
+        }
         button = ru ? 'Проверить ещё раз' : 'Check again';
         onButton = _run;
     }
@@ -201,7 +233,7 @@ class _EsimCardCompatibilityCheckPageState
         if (_device.isNotEmpty) ...[
           const SizedBox(height: 12),
           SelectableText(
-            _device,
+            _carrier.isEmpty ? _device : '$_device · $_carrier',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,

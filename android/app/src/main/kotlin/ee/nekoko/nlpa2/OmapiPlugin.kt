@@ -636,6 +636,7 @@ class OmapiPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     // EsimCard: phone compatibility check (logic in CompatibilityCheck.kt).
     private fun handleCheckCompatibility(result: Result) {
         if (rejectIfPoisoned(result)) return
+        val extras = CompatibilityCheck.deviceExtras(context)
         val readiness = serviceReadiness
         if (seService == null || readiness?.awaitConnected({ seService?.isConnected == true }) != true) {
             runOnUiThread {
@@ -643,13 +644,13 @@ class OmapiPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                         mapOf(
                                 "status" to CompatibilityCheck.STATUS_PARTIAL,
                                 "slots" to emptyList<Any>(),
-                        )
+                        ) + extras
                 )
             }
             return
         }
         val report = CompatibilityCheck.run(seService!!.readers.toList()) { getOrCreateSession(it) }
-        runOnUiThread { result.success(report) }
+        runOnUiThread { result.success(report + extras) }
     }
 
     private fun handleListReaders(result: Result) {
