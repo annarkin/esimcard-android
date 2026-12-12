@@ -180,12 +180,12 @@ class _EsimCardCompatibilityCheckPageState
                   'If there is no SIM card in the phone, insert any SIM and check again.';
         } else {
           text = ru
-              ? 'Скорее всего, на этом телефоне модулем можно только переключать '
-                  'профили через SIM-меню. Записывать eSIM — на другом телефоне или '
-                  'через SIM-ридер.\n\n'
+              ? 'Скорее всего, на этом телефоне на модуле EsimCard можно только '
+                  'переключать профили через SIM-меню. Записывать eSIM — на другом '
+                  'телефоне или через SIM-ридер.\n'
                   'Если в телефоне нет SIM-карты — вставьте любую и проверьте ещё раз.'
-              : 'On this phone you can most likely only switch profiles from the SIM '
-                  'menu. Install eSIM on another phone or with a SIM card reader.\n\n'
+              : 'On this phone you can most likely only switch EsimCard module profiles '
+                  'from the SIM menu. Install eSIM on another phone or with a SIM card reader.\n'
                   'If there is no SIM card in the phone, insert any SIM and check again.';
         }
         button = ru ? 'Проверить ещё раз' : 'Check again';
