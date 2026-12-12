@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'state_messages.dart';
+import '../../pages/esimcard_compatibility_check_page.dart';
 import '../../utils/error_codes.dart';
 
 /// EsimCard: shown instead of low-level errors (no Secure Element, ARA-M
@@ -33,10 +34,7 @@ class EsimCardModuleMissingState extends StatelessWidget {
         label: Text(ru ? 'Поддержка' : 'Support'),
       );
 
-  static bool _russian(BuildContext context) {
-    const ruSpeaking = {'ru', 'kk', 'be', 'uk', 'uz', 'ky', 'hy', 'az', 'tg'};
-    return ruSpeaking.contains(Localizations.localeOf(context).languageCode);
-  }
+  static bool _russian(BuildContext context) => esimCardRussian(context);
 
   @override
   Widget build(BuildContext context) {
@@ -66,23 +64,11 @@ class EsimCardModuleMissingState extends StatelessWidget {
       subtitle: subtitle,
       footer: errorCode == null ? null : EsimCardErrorCode(code: errorCode!),
       actions: [
-        ElevatedButton.icon(
+        EsimCardGlassButton(
+          label: ru ? 'Повторить' : 'Retry',
           onPressed: onRetry,
-          icon: const Icon(Icons.refresh, size: 18),
-          label: Text(ru ? 'Повторить' : 'Retry'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: theme.colorScheme.primary,
-            foregroundColor: Colors.white,
-          ),
         ),
-        OutlinedButton.icon(
-          onPressed: () => launchUrl(
-            Uri.parse(shopUrl),
-            mode: LaunchMode.externalApplication,
-          ),
-          icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-          label: Text(ru ? 'Где купить модуль' : 'Get a module'),
-        ),
+        EsimCardCheckAndShopLinks(ru: ru),
       ],
     );
   }
@@ -127,15 +113,11 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
       subtitle: subtitle,
       footer: errorCode == null ? null : EsimCardErrorCode(code: errorCode!),
       actions: [
-        ElevatedButton.icon(
+        EsimCardGlassButton(
+          label: ru ? 'Повторить' : 'Retry',
           onPressed: onRetry,
-          icon: const Icon(Icons.refresh, size: 18),
-          label: Text(ru ? 'Повторить' : 'Retry'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: theme.colorScheme.primary,
-            foregroundColor: Colors.white,
-          ),
         ),
+        EsimCardCheckAndShopLinks(ru: ru),
       ],
     );
   }
@@ -277,4 +259,88 @@ String esimCardErrorCodeOf(Object error) {
   }
   final text = error.toString();
   return text.length > 80 ? '${text.substring(0, 80)}…' : text;
+}
+
+
+/// EsimCard: Russian texts for Russian-speaking locales, English otherwise.
+bool esimCardRussian(BuildContext context) {
+  const ruSpeaking = {'ru', 'kk', 'be', 'uk', 'uz', 'ky', 'hy', 'az', 'tg'};
+  return ruSpeaking.contains(Localizations.localeOf(context).languageCode);
+}
+
+/// EsimCard: iPhone-style button — thin outline, translucent fill.
+class EsimCardGlassButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+
+  const EsimCardGlassButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: TextButton(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            backgroundColor: primary.withValues(alpha: 0.12),
+            foregroundColor: primary,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: primary.withValues(alpha: 0.45), width: 0.8),
+            ),
+            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          child: Text(label),
+        ),
+      ),
+    );
+  }
+}
+
+/// EsimCard: "Проверить телефон · Где купить модуль" links under Retry.
+class EsimCardCheckAndShopLinks extends StatelessWidget {
+  final bool ru;
+
+  const EsimCardCheckAndShopLinks({super.key, required this.ru});
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final style = TextButton.styleFrom(
+      foregroundColor: primary,
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: SizedBox(
+        width: double.infinity,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            TextButton(
+              style: style,
+              onPressed: () => EsimCardCompatibilityCheckPage.open(context),
+              child: Text(ru ? 'Проверить телефон' : 'Check phone'),
+            ),
+            TextButton(
+              style: style,
+              onPressed: () => launchUrl(
+                Uri.parse(EsimCardModuleMissingState.shopUrl),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Text(ru ? 'Где купить модуль' : 'Get a module'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

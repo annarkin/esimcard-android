@@ -377,6 +377,7 @@ class OmapiPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         val entry =
                 when (call.method) {
                     "listReaders" -> OmapiHardwareEntry.LIST_READERS
+                    "checkCompatibility" -> OmapiHardwareEntry.OPEN_CHANNEL
                     "connect" -> OmapiHardwareEntry.CONNECT
                     "openChannel" -> OmapiHardwareEntry.OPEN_CHANNEL
                     "transmit", "transmitOnChannel" -> OmapiHardwareEntry.TRANSMIT
@@ -401,6 +402,7 @@ class OmapiPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                         "disconnect",
                         "reset",
                         "listReaders",
+                        "checkCompatibility",
                 )
 
         if (backgroundMethods.contains(call.method)) {
@@ -427,6 +429,7 @@ class OmapiPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                                         "closeChannels" -> handleCloseChannels(call, result)
                                         "transmitOnChannel" -> handleTransmitOnChannel(call, result)
                                         "listReaders" -> handleListReaders(result)
+                                        "checkCompatibility" -> handleCheckCompatibility(result)
                                     }
                                     checkpointCleanIdle()
                                 } catch (e: Exception) {
@@ -630,6 +633,25 @@ class OmapiPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     }
 
     @RequiresApi(Build.VERSION_CODES.P)
+    // EsimCard: phone compatibility check (logic in CompatibilityCheck.kt).
+    private fun handleCheckCompatibility(result: Result) {
+        if (rejectIfPoisoned(result)) return
+        val readiness = serviceReadiness
+        if (seService == null || readiness?.awaitConnected({ seService?.isConnected == true }) != true) {
+            runOnUiThread {
+                result.success(
+                        mapOf(
+                                "status" to CompatibilityCheck.STATUS_PARTIAL,
+                                "slots" to emptyList<Any>(),
+                        )
+                )
+            }
+            return
+        }
+        val report = CompatibilityCheck.run(seService!!.readers.toList()) { getOrCreateSession(it) }
+        runOnUiThread { result.success(report) }
+    }
+
     private fun handleListReaders(result: Result) {
         if (rejectIfPoisoned(result)) return
         val readiness = serviceReadiness
