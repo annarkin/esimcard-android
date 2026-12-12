@@ -1,6 +1,9 @@
 package ee.nekoko.nlpa2
 
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.telephony.TelephonyManager
 import android.se.omapi.Reader
 import android.se.omapi.Session
 import android.util.Log
@@ -41,6 +44,30 @@ object CompatibilityCheck {
     const val SLOT_NO_CARD = "noCard"
     const val SLOT_BUSY = "busy"
     const val SLOT_FAILED = "failed"
+
+    /**
+     * usbHost: the phone can work with USB devices (OTG), so a USB SIM card reader
+     * can be used with the app. carrier: network operator name, for support screenshots.
+     * Neither needs a permission.
+     */
+    fun deviceExtras(context: Context?): Map<String, Any> {
+        val usbHost =
+                try {
+                    context?.packageManager?.hasSystemFeature(PackageManager.FEATURE_USB_HOST) == true
+                } catch (e: Exception) {
+                    false
+                }
+        val carrier =
+                try {
+                    (context?.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager)
+                            ?.networkOperatorName
+                            ?.trim()
+                            .orEmpty()
+                } catch (e: Exception) {
+                    ""
+                }
+        return mapOf("usbHost" to usbHost, "carrier" to carrier)
+    }
 
     fun run(
             readers: List<Reader>,

@@ -97,10 +97,14 @@ class EsimCardPhoneUnsupportedState extends StatelessWidget {
         ? 'Проверьте, что модуль EsimCard вставлен в SIM 1.\n\n'
             'Закройте приложение (смахните из списка открытых) и откройте '
             'снова. Если не помогло — перезагрузите телефон или напишите в '
-            'поддержку.'
+            'поддержку.\n\n'
+            'Модуль можно записать и через SIM-ридер, подключённый к телефону '
+            'по USB.'
         : 'Make sure the EsimCard module is in SIM 1.\n\n'
             'Close the app (swipe it away from recent apps) and open it again. '
-            'If that does not help, restart the phone or contact support.';
+            'If that does not help, restart the phone or contact support.\n\n'
+            'You can also write the module with a SIM card reader connected to '
+            'the phone over USB.';
 
     return ColumnStateMessage(
       icon: Icon(
