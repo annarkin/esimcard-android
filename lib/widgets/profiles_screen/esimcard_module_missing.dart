@@ -348,3 +348,36 @@ class EsimCardCheckAndShopLinks extends StatelessWidget {
     );
   }
 }
+
+
+/// EsimCard: the OMAPI safety guard blocks SIM access until the phone is
+/// restarted (the app was closed in the middle of a SIM operation). Retrying
+/// does not help, so there is no button.
+class EsimCardRebootRequiredState extends StatelessWidget {
+  const EsimCardRebootRequiredState({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ru = esimCardRussian(context);
+    return ColumnStateMessage(
+      icon: Icon(
+        Icons.restart_alt_rounded,
+        size: 64,
+        color: theme.colorScheme.primary,
+      ),
+      iconContainerColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+      title: ru ? 'Перезагрузите телефон' : 'Restart your phone',
+      subtitle: ru
+          ? 'Приложение закрыли во время работы с SIM-картой. Чтобы не '
+              'повредить модуль, работа с ним приостановлена до перезагрузки '
+              'телефона.\n\n'
+              'Перезагрузите телефон и откройте приложение снова.'
+          : 'The app was closed while it was working with the SIM card. To '
+              'protect the module, access to it is paused until the phone is '
+              'restarted.\n\n'
+              'Restart your phone and open the app again.',
+      footer: const EsimCardErrorCode(code: 'OMAPI_SESSION_CORRUPTED'),
+    );
+  }
+}
