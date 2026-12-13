@@ -64,7 +64,11 @@ class ErrorState extends StatelessWidget {
     Color iconColor;
 
     // EsimCard: app was closed mid SIM operation -> reboot required.
-    if (isOmapiSessionCorruptedError(error)) {
+    // Matches both forms: PlatformException(OMAPI_SESSION_CORRUPTED, …) and the
+    // plain "SIM/eSIM channel became invalid…" message in any wrapper.
+    if (isOmapiSessionCorruptedError(error) ||
+        error.toString().contains('OMAPI_SESSION_CORRUPTED') ||
+        error.toString().contains('SIM/eSIM channel became invalid')) {
       return const EsimCardRebootRequiredState();
     }
 
