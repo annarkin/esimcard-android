@@ -53,6 +53,14 @@ jobs:
           rustup target add --toolchain "$CARGOKIT_TOOLCHAIN" \
             aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 
+      - name: Sync app version label with pubspec
+        run: |
+          VERSION="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
+          NAME="${VERSION%%+*}"; BUILD="${VERSION##*+}"
+          sed -i "s/^const String kAppVersion = .*/const String kAppVersion = '${NAME}';/" lib/version.dart
+          sed -i "s/^const String kAppBuildNumber = .*/const String kAppBuildNumber = '${BUILD}';/" lib/version.dart
+          cat lib/version.dart
+
       - run: flutter pub get --enforce-lockfile
 
       - name: Build APK

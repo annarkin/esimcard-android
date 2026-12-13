@@ -7,6 +7,7 @@ import '../../utils/apdu_exception.dart';
 import '../../utils/error_codes.dart';
 import 'state_messages.dart';
 import 'esimcard_module_missing.dart';
+import '../../adapter/omapi/omapi_safety.dart';
 
 /// Whether an error means the card needs to be physically re-seated.
 ///
@@ -61,6 +62,11 @@ class ErrorState extends StatelessWidget {
     String? subtitle;
     IconData icon;
     Color iconColor;
+
+    // EsimCard: app was closed mid SIM operation -> reboot required.
+    if (isOmapiSessionCorruptedError(error)) {
+      return const EsimCardRebootRequiredState();
+    }
 
     if (_isModuleMissing(error)) {
       return EsimCardModuleMissingState(
