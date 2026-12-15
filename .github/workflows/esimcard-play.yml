@@ -1,0 +1,81 @@
+name: EsimCard Google Play bundle
+
+# Builds the Android App Bundle (.aab) for Google Play.
+# Gradle signs it with the community key; before uploading to Play Console the
+# bundle is re-signed locally with the EsimCard upload key (kept out of the repo).
+# Google Play then signs the delivered APKs with the community key
+# (SHA-1 C47350C7...AD73, uploaded via PEPK), which matches the chips' ARA-M.
+on:
+  workflow_dispatch:
+  push:
+    branches: [esimcard]
+    paths: ['.github/workflows/esimcard-play.yml']
+    tags: ['esimcard-v*']
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.47.2
+  CARGOKIT_TOOLCHAIN: 1.99.1
+  NDK_VERSION: 28.2.13676358
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            'platforms;android-36' 'build-tools;36.0.0' "ndk;${NDK_VERSION}" >/dev/null
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install "$CARGOKIT_TOOLCHAIN" --profile minimal
+          rustup target add --toolchain "$CARGOKIT_TOOLCHAIN" \
+            aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+
+      - name: Sync app version label with pubspec
+        run: |
+          VERSION="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
+          NAME="${VERSION%%+*}"; BUILD="${VERSION##*+}"
+          sed -i "s/^const String kAppVersion = .*/const String kAppVersion = '${NAME}';/" lib/version.dart
+          sed -i "s/^const String kAppBuildNumber = .*/const String kAppBuildNumber = '${BUILD}';/" lib/version.dart
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Build App Bundle
+        run: |
+          flutter build appbundle --release --flavor community --target lib/main.dart \
+            --target-platform android-arm,android-arm64 \
+            --dart-define=APP_VARIANT=community \
+            --dart-define=GM_PSK_URL=https://key.9esim.com/psk
+
+      - name: Collect bundle
+        run: |
+          VERSION="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
+          mkdir -p dist
+          cp build/app/outputs/bundle/communityRelease/app-community-release.aab \
+            "dist/EsimCard-${VERSION//+/-}.aab"
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EsimCard-play-bundle
+          path: dist/*.aab
+          if-no-files-found: error
