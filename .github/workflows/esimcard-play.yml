@@ -13,7 +13,7 @@ on:
     tags: ['esimcard-v*']
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   FLUTTER_VERSION: 3.47.2
@@ -79,3 +79,17 @@ jobs:
           name: EsimCard-play-bundle
           path: dist/*.aab
           if-no-files-found: error
+
+      - name: Attach bundle to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
+          TAG="play-bundle-${VERSION//+/-}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.aab --clobber
+          else
+            gh release create "$TAG" dist/*.aab --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Google Play bundle ${VERSION}" \
+              --notes "App Bundle for Google Play (community key signature, re-signed with the upload key before upload)."
+          fi
