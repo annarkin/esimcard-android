@@ -108,3 +108,41 @@ jobs:
               --title "EsimCard ${VERSION}" \
               --notes "EsimCard для Android. Основано на NekokoLPA2 (MIT)."
           fi
+
+      # Mirror for users in Russia, where GitHub downloads are often blocked:
+      # https://easyeuicc.ru/download/EsimCard.apk (always the newest version).
+      # Needs repo secrets FTP_HOST, FTP_USER, FTP_PASSWORD; skipped if they are not set.
+      - name: Upload APK to easyeuicc.ru hosting
+        if: github.ref == 'refs/heads/esimcard' || startsWith(github.ref, 'refs/tags/esimcard-v')
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIR: Easy/public_html/download
+          PUBLIC_URL: https://easyeuicc.ru/download/EsimCard.apk
+        run: |
+          if [ -z "$FTP_HOST" ] || [ -z "$FTP_USER" ] || [ -z "$FTP_PASSWORD" ]; then
+            echo "::warning::FTP secrets are not set, skipping hosting upload"; exit 0
+          fi
+          VERSION="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
+          echo "$VERSION" > dist/version.txt
+          cp "dist/EsimCard-${VERSION//+/-}-armeabi-v7a.apk" dist/EsimCard-armeabi-v7a.apk
+          sudo apt-get install -y -qq lftp >/dev/null
+          # Upload to a temp name first, then swap, so nobody downloads a half-uploaded APK
+          lftp -u "$FTP_USER","$FTP_PASSWORD" "$FTP_HOST" -e "
+            set ftp:ssl-allow yes;
+            set ssl:verify-certificate no;
+            set net:max-retries 3;
+            mkdir -p -f $FTP_DIR;
+            cd $FTP_DIR;
+            put dist/EsimCard.apk -o EsimCard.apk.tmp;
+            rm -f EsimCard.apk;
+            mv EsimCard.apk.tmp EsimCard.apk;
+            put dist/EsimCard-armeabi-v7a.apk -o EsimCard-armeabi-v7a.apk.tmp;
+            rm -f EsimCard-armeabi-v7a.apk;
+            mv EsimCard-armeabi-v7a.apk.tmp EsimCard-armeabi-v7a.apk;
+            put dist/SHA256SUMS.txt -o SHA256SUMS.txt;
+            put dist/version.txt -o version.txt;
+            bye
+          "
+          curl -sSfI "$PUBLIC_URL" | grep -iE '^(HTTP|content-type|content-length)'
