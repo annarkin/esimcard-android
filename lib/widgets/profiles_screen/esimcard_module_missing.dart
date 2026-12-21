@@ -149,24 +149,25 @@ class EsimCardSupportBar extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 20, color: theme.colorScheme.primary),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
+          // Large system font: shrink only when the label does not fit.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(
                   label,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -322,28 +323,57 @@ class EsimCardCheckAndShopLinks extends StatelessWidget {
       foregroundColor: primary,
       textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
     );
+    final check = TextButton(
+      style: style,
+      onPressed: () => EsimCardCompatibilityCheckPage.open(context),
+      child: Text(ru ? 'Проверить телефон' : 'Check phone'),
+    );
+    final shop = TextButton(
+      style: style,
+      onPressed: () => launchUrl(
+        Uri.parse(EsimCardModuleMissingState.shopUrl),
+        mode: LaunchMode.externalApplication,
+      ),
+      child: Text(ru ? 'Где купить модуль' : 'Get a module'),
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 360),
-      child: SizedBox(
-        width: double.infinity,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TextButton(
-              style: style,
-              onPressed: () => EsimCardCompatibilityCheckPage.open(context),
-              child: Text(ru ? 'Проверить телефон' : 'Check phone'),
-            ),
-            TextButton(
-              style: style,
-              onPressed: () => launchUrl(
-                Uri.parse(EsimCardModuleMissingState.shopUrl),
-                mode: LaunchMode.externalApplication,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Measure both labels with the user's font scale; if they do not
+          // fit in one line (large system font), put them one under another.
+          final scaler = MediaQuery.textScalerOf(context);
+          double w(String t) {
+            final tp = TextPainter(
+              text: TextSpan(
+                text: t,
+                style: const TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w500),
               ),
-              child: Text(ru ? 'Где купить модуль' : 'Get a module'),
-            ),
-          ],
-        ),
+              textScaler: scaler,
+              textDirection: TextDirection.ltr,
+              maxLines: 1,
+            )..layout();
+            return tp.width + 26; // TextButton horizontal padding
+          }
+
+          final need = w(ru ? 'Проверить телефон' : 'Check phone') +
+              w(ru ? 'Где купить модуль' : 'Get a module') +
+              8;
+          if (need <= constraints.maxWidth) {
+            return SizedBox(
+              width: double.infinity,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [check, shop],
+              ),
+            );
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [check, shop],
+          );
+        },
       ),
     );
   }
