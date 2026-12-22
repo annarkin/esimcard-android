@@ -774,7 +774,7 @@ class NoProfilesState extends StatelessWidget {
 
     return ColumnStateMessage(
       icon: Icon(
-        Icons.sim_card_alert_outlined,
+        Icons.sim_card_outlined,
         size: 80,
         color: AppTheme.onSurfaceVerySubtle(context),
       ),

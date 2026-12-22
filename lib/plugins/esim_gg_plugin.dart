@@ -1,20 +1,14 @@
 import '../l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:logging/logging.dart';
 import 'plugin_base.dart';
 import '../models/euicc_profile.dart';
 import '../services/card_status_cache.dart';
-import '../services/database_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
 import 'package:dlibphonenumber/dlibphonenumber.dart';
 import '../models/profile_card_bottom_data.dart';
 
 class EsimGgPlugin extends ProfilePlugin {
-  static final Logger _log = Logger('EsimGgPlugin');
-
   @override
   String get id => 'esim_gg';
 
@@ -26,81 +20,8 @@ class EsimGgPlugin extends ProfilePlugin {
     return profile.iccid.startsWith('893720401');
   }
 
-  @override
-  Future<void> onProfilesLoaded(
-    String eid,
-    List<EuiccProfile> profiles, {
-    VoidCallback? onUpdate,
-  }) async {
-    final matched = profiles.where((p) => isMatch(p)).toList();
-    if (matched.isEmpty) return;
-
-    // Check which ones need refresh
-    final toRefresh = <String>[];
-    for (final p in matched) {
-      final cacheKey = '${id}_${p.iccid}';
-      final cached = await CardStatusCache().getCardStatus(cacheKey);
-      if (cached == null) {
-        toRefresh.add(p.iccid);
-      }
-    }
-
-    if (toRefresh.isNotEmpty) {
-      await _fetchStatusBulk(toRefresh);
-      onUpdate?.call();
-    }
-  }
-
-  Future<void> _fetchStatusBulk(List<String> iccids) async {
-    try {
-      // Map stripped ICCIDs to original ones
-      final idMap = {
-        for (var id in iccids)
-          (id.toUpperCase().endsWith('F')
-                  ? id.substring(0, id.length - 1)
-                  : id):
-              id,
-      };
-
-      final response = await http
-          .post(
-            Uri.parse('https://api.nekoko.tel/nekokolpa/by_iccid'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'iccids': idMap.keys.toList()}),
-          )
-          .timeout(const Duration(seconds: 15));
-
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-        final list = decoded['results'];
-        if (list is List) {
-          for (final item in list) {
-            final receivedId = item['iccid']?.toString();
-            if (receivedId != null) {
-              // Try to find original ICCID (with F) from the received one (without F)
-              final originalId = idMap[receivedId] ?? receivedId;
-              final cacheKey = '${id}_$originalId';
-
-              // Merge with existing data to keep things like phone number indefinitely
-              final existing = await CardStatusCache().getCardStatus(cacheKey);
-              final merged = Map<String, dynamic>.from({...?existing, ...item});
-
-              await DatabaseService().saveCardStatus(
-                cacheKey,
-                jsonEncode(merged),
-                DateTime.now()
-                    .add(const Duration(hours: 12))
-                    .millisecondsSinceEpoch,
-              );
-              CardStatusCache().updateCache(cacheKey, merged);
-            }
-          }
-        }
-      }
-    } catch (e) {
-      _log.warning('eSIM.gg bulk fetch failed: $e');
-    }
-  }
+  // EsimCard: the status lookup sent ICCIDs to the upstream server
+  // (api.nekoko.tel), so it is removed.
 
   @override
   Map<String, WidgetBuilder> get routes => {

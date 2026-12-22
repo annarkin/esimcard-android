@@ -251,7 +251,9 @@ class AppSettings extends ChangeNotifier {
   bool get forceDeviceDropdown => _forceDeviceDropdown;
 
   bool _enableNekokoStats = true;
-  bool get enableNekokoStats => _enableNekokoStats;
+  // EsimCard: installation statistics are never sent to the upstream
+  // (nlpa-data.nekoko.ee) server, whatever the stored preference says.
+  bool get enableNekokoStats => false;
 
   bool _estimateProfileSize = true;
   bool get estimateProfileSize => _estimateProfileSize;

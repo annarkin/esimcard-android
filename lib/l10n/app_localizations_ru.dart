@@ -887,10 +887,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'В этом слоте не найдено активной или поддерживаемой eUICC.';
 
   @override
-  String get noProfilesInstalled => 'Профили не установлены';
+  String get noProfilesInstalled => 'Модуль готов';
 
   @override
-  String get noProfilesInstalledSubtitle => 'Эта карта eUICC пуста.';
+  String get noProfilesInstalledSubtitle => 'eSIM на нём пока нет.';
 
   @override
   String get cardRefreshingTitle => 'Карта обновляется';
@@ -2017,10 +2017,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Считыватель не найден. Подключите адаптер eUICC.';
 
   @override
-  String get readyToInstallProfile => 'Профиль готов к установке.';
+  String get readyToInstallProfile => 'eSIM не установлена';
 
   @override
-  String get downloadHere => 'Загрузить сюда';
+  String get downloadHere => 'Установить';
 
   @override
   String get manage => 'Управление';

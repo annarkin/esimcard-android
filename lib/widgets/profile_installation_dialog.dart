@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/deep_link_service.dart';
+import 'profiles_screen/esimcard_module_missing.dart' show esimCardRussian;
 
 class ProfileInstallationDialog extends StatefulWidget {
   final String lpaCode;
@@ -14,31 +15,22 @@ class ProfileInstallationDialog extends StatefulWidget {
 class _ProfileInstallationDialogState extends State<ProfileInstallationDialog> {
   @override
   Widget build(BuildContext context) {
+    // EsimCard: shown right after opening an install link from the order email.
+    final ru = esimCardRussian(context);
     return AlertDialog(
-      title: const Text('Install eSIM Profile'),
+      title: Text(ru ? 'Установить eSIM?' : 'Install eSIM?'),
       content: SingleChildScrollView(
-        child: ListBody(
-          children: <Widget>[
-            Text('You have a pending profile to install:'),
-            const SizedBox(height: 8),
-            Text(
-              widget.lpaCode,
-              style: TextStyle(
-                fontFamily: 'Monospace',
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 16),
-            const Text('Would you like to install it now?'),
-          ],
+        child: Text(
+          ru
+              ? 'Она запишется на модуль EsimCard. '
+                    'Не закрывайте приложение до конца установки.'
+              : 'It will be written to your EsimCard module. '
+                    'Keep the app open until the installation is finished.',
         ),
       ),
       actions: <Widget>[
         TextButton(
-          child: const Text('Install Later'),
+          child: Text(ru ? 'Позже' : 'Later'),
           onPressed: () {
             // Dismiss dialog but KEEP state (so it re-appears later)
             // To prevent it appearing immediately again in this session, we might need a "snooze" mechanism in Service.
@@ -55,7 +47,7 @@ class _ProfileInstallationDialogState extends State<ProfileInstallationDialog> {
           },
         ),
         FilledButton(
-          child: const Text('Install Now'),
+          child: Text(ru ? 'Установить' : 'Install'),
           onPressed: () {
             // Dismiss dialog
             Navigator.of(context).pop();
