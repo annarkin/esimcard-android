@@ -336,11 +336,7 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ],
                 ),
-                _buildSection(
-                  context,
-                  title: l10n.analytics,
-                  children: [_buildStatsLink(context, width)],
-                ),
+                // EsimCard: statistics are disabled, no "Analytics" section.
                 _buildSection(
                   context,
                   title: l10n.downloadProfile,
