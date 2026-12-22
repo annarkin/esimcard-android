@@ -38,8 +38,11 @@ jobs:
             mkdir -p -f $FTP_DIR;
             cd $FTP_DIR;
             put install/index.html -o index.html;
+            put install/page.js -o page.js;
             bye
           "
           curl -sS -D - -o new.html "$PUBLIC_URL" | grep -iE '^(HTTP|content-type)'
           cmp install/index.html new.html && echo "page is live and identical"
+          curl -sS -D - -o p.js "${PUBLIC_URL}page.js" | grep -iE '^(HTTP|content-type|cache-control|expires)'
+          cmp install/page.js p.js && echo "page.js is live and identical"
           curl -sSI https://easyeuicc.ru/download/EsimCard.apk | grep -iE '^(HTTP|content-length)'
