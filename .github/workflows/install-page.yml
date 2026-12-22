@@ -1,0 +1,45 @@
+name: Install page (test)
+
+# Uploads install/index.html to https://easyeuicc.ru/install/
+# Touches only that folder. Does not build or change the app.
+on:
+  push:
+    branches: [claude/install-page]
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIR: Easy/public_html/install
+          PUBLIC_URL: https://easyeuicc.ru/install/
+        run: |
+          # Never overwrite a page that is not ours
+          code=$(curl -s -o old.html -w '%{http_code}' "$PUBLIC_URL" || true)
+          echo "before: HTTP $code"
+          if [ "$code" = 200 ] && ! grep -q 'Установка eSIM · EsimCard' old.html; then
+            echo "::error::/install/ already has another page"; exit 1
+          fi
+          sudo apt-get install -y -qq lftp >/dev/null
+          lftp -u "$FTP_USER","$FTP_PASSWORD" "$FTP_HOST" -e "
+            set ftp:ssl-allow yes;
+            set ssl:verify-certificate no;
+            set net:max-retries 3;
+            set cmd:fail-exit yes;
+            mkdir -p -f $FTP_DIR;
+            cd $FTP_DIR;
+            put install/index.html -o index.html;
+            bye
+          "
+          curl -sS -D - -o new.html "$PUBLIC_URL" | grep -iE '^(HTTP|content-type)'
+          cmp install/index.html new.html && echo "page is live and identical"
+          curl -sSI https://easyeuicc.ru/download/EsimCard.apk | grep -iE '^(HTTP|content-length)'
