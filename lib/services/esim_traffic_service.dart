@@ -111,6 +111,10 @@ class EsimTrafficService extends ChangeNotifier {
 
   static String _clean(String iccid) => iccid.replaceAll(RegExp(r'\D'), '');
 
+  /// SIMs of Russian operators (MTS 8970101, MegaFon 8970102, T2 8970120,
+  /// Beeline 8970199): never sold at esimcard.ru, so no balance button.
+  static bool isRussian(String iccid) => _clean(iccid).startsWith('89701');
+
   Future<void> restore() => _restoring ??= _restore();
 
   Future<void> _restore() async {

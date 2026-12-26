@@ -121,10 +121,15 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _service,
-    builder: (context, _) => _content(context),
-  );
+  Widget build(BuildContext context) {
+    if (EsimTrafficService.isRussian(widget.iccid)) {
+      return const SizedBox.shrink();
+    }
+    return ListenableBuilder(
+      listenable: _service,
+      builder: (context, _) => _content(context),
+    );
+  }
 
   Widget _content(BuildContext context) {
     final theme = Theme.of(context);
@@ -140,8 +145,8 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
           theme,
           Text(
             _ru
-                ? 'Остаток по этой eSIM недоступен. Напишите в поддержку или своему оператору.'
-                : 'Balance is not available for this eSIM. Contact support or your operator.',
+                ? 'Остаток виден только у eSIM, купленных на esimcard.ru. Для этой eSIM уточните у продавца.'
+                : 'Balance is shown only for eSIMs bought at esimcard.ru. For this eSIM ask the seller.',
             style: small,
           ),
         );

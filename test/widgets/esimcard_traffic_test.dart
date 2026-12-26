@@ -225,7 +225,10 @@ void main() {
     await tester.tap(find.text('Остаток трафика'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Остаток по этой eSIM недоступен'),
+      find.text(
+        'Остаток виден только у eSIM, купленных на esimcard.ru. '
+        'Для этой eSIM уточните у продавца.',
+      ),
       findsOneWidget,
     );
     await save(tester, '6-unavailable');
@@ -289,6 +292,22 @@ void main() {
     expect(reminders.cancelled, isNotEmpty);
     await service().refreshIfStale(_iccid);
     expect(asked, hasLength(2));
+  });
+
+  testWidgets('no button for Russian operators', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: EsimCardTrafficStrip(iccid: '8970120000000000001', name: 'Т2'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.data_usage_rounded), findsNothing);
+    expect(asked, isEmpty);
+    expect(EsimTrafficService.isRussian('8999701560000000001'), isFalse);
+    expect(EsimTrafficService.isRussian(_iccid), isFalse);
   });
 
   test('a foreign number is not sent at all', () async {
