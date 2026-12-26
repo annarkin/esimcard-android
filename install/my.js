@@ -12,7 +12,7 @@
   };
   var ua = navigator.userAgent, android = /Android/i.test(ua),
     ios = /iPhone|iPod|iPad/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  var data = null, busy = false, seq = 0;
+  var data = null, busy = false, seq = 0, token = '';
 
   var css = document.createElement('style');
   css.textContent = [
@@ -136,8 +136,21 @@
     if (window.ecQr) return put();
     var s = document.createElement('script'); s.src = here + 'qr.js'; s.onload = put; document.head.appendChild(s);
   }
+  // Код ссылки сразу убираем из адресной строки, чтобы его не записали счётчики сайта.
+  // Помним в браузере: страницу можно обновить или открыть из закладок.
+  var KEY = 'ec-my';
+  function take() {
+    var t = location.hash.slice(1);
+    if (t) {
+      try { localStorage.setItem(KEY, t); } catch (e) { return t; }
+      try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+      return t;
+    }
+    try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; }
+  }
   function load() {
-    var t = location.hash.slice(1), my = ++seq;
+    if (location.hash.length > 1 || !token) token = take();
+    var t = token, my = ++seq;
     if (DEMO[t] || !/^[A-Za-z0-9_-]{22}$/.test(t)) { data = DEMO[t] || { ok: false, error: 'link' }; return draw(view(data)); }
     busy = true;
     var btn = root.querySelector('[data-do=load]');
@@ -165,6 +178,6 @@
     if (a === 'app') location.href = 'intent:' + data.ac.slice(4) + '#Intent;scheme=lpa;package=ru.esimcard.app;S.browser_fallback_url=' + encodeURIComponent(APP) + ';end';
     if (a === 'apple') location.href = 'https://esimsetup.apple.com/esim_qrcode_provisioning?carddata=' + encodeURIComponent(data.ac);
   });
-  window.addEventListener('hashchange', function () { data = null; root.innerHTML = ''; load(); });
+  window.addEventListener('hashchange', function () { if (location.hash.length < 2) return; data = null; root.innerHTML = ''; load(); });
   load();
 })();
