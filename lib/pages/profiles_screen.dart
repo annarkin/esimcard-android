@@ -72,6 +72,7 @@ import '../widgets/profiles_screen/state_messages.dart';
 import '../widgets/profiles_screen/error_state.dart';
 import '../widgets/profiles_screen/profiles_header.dart';
 import '../services/deep_link_service.dart';
+import '../services/esim_traffic_service.dart';
 import '../widgets/log_console.dart';
 import '../vowifi/vowifi_page.dart';
 import '../vowifi/vowifi_service.dart';
@@ -3201,6 +3202,7 @@ class _ProfilesScreenState extends State<ProfilesScreen>
         final channel = await _manager.openSession();
         try {
           await _manager.deleteProfile(p.rawIccid, useChannel: channel);
+          unawaited(EsimTrafficService.instance.forget(p.iccid));
 
           if (mounted && _selectedReader?.id == reader.id) {
             setState(() {

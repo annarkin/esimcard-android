@@ -63,6 +63,22 @@ jobs:
 
       - run: flutter pub get --enforce-lockfile
 
+      - name: Check the data balance card
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings \
+            lib/services/esim_traffic_service.dart lib/widgets/esimcard_traffic_strip.dart \
+            lib/services/local_notification_service.dart
+          FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")" \
+            TRAFFIC_SHOTS="$PWD/screens" \
+            flutter test test/widgets/esimcard_traffic_test.dart test/version_matches_pubspec_test.dart
+
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: screens
+          path: screens
+          if-no-files-found: ignore
+
       - name: Build APK
         run: |
           flutter build apk --release --flavor community --target lib/main.dart \

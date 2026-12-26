@@ -15,6 +15,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../services/profile_size_prediction_service.dart';
 import '../plugins/plugin_manager.dart';
 import 'profile_card_bottom.dart';
+import 'esimcard_traffic_strip.dart';
 import '../utils/profile_redaction.dart';
 
 class _Base64ImageCache {
@@ -261,6 +262,14 @@ class ProfileCard extends StatelessWidget {
                           return const SizedBox.shrink();
                         },
                       ),
+                      // Not for test and provisioning profiles.
+                      if (profile.profileClass != 0 &&
+                          profile.profileClass != 1)
+                        EsimCardTrafficStrip(
+                          key: ValueKey('traffic-${profile.iccid}'),
+                          iccid: profile.iccid,
+                          name: profile.displayName,
+                        ),
                     ],
                   ),
                 ),
