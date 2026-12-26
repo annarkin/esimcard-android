@@ -145,8 +145,8 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
           theme,
           Text(
             _ru
-                ? 'Остаток виден только у eSIM, купленных на esimcard.ru. Для этой eSIM уточните у продавца.'
-                : 'Balance is shown only for eSIMs bought at esimcard.ru. For this eSIM ask the seller.',
+                ? 'Остаток виден только у eSIM, купленных на esimcard.ru.'
+                : 'Balance is shown only for eSIMs bought at esimcard.ru.',
             style: small,
           ),
         );
