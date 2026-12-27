@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     as fln;
 import 'package:logging/logging.dart';
+import 'package:timezone/timezone.dart' as tz;
 import '../services/profile_metadata_service.dart';
 import '../services/operator_icon_service.dart';
 import '../utils/profile_tag_utils.dart';
@@ -398,6 +399,51 @@ class LocalNotificationService {
       _log.info('Scheduled test reminder for ${profile.displayName} in 5s');
     } catch (e) {
       _log.severe('Failed to schedule test reminder: $e');
+    }
+  }
+
+  /// EsimCard: "the plan ends tomorrow". Kept by Android when the app is closed.
+  Future<void> scheduleEsimCardReminder({
+    required int id,
+    required DateTime at,
+    required String title,
+    required String body,
+  }) async {
+    if (kIsWeb || !PlatformX.isAndroid) return;
+    try {
+      await init();
+      if (!await Permission.notification.isGranted &&
+          !await Permission.notification.request().isGranted) {
+        return;
+      }
+      await _notificationsPlugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+        notificationDetails: fln.NotificationDetails(
+          android: fln.AndroidNotificationDetails(
+            'esimcard_plan_end',
+            'Окончание тарифа eSIM',
+            importance: fln.Importance.high,
+            priority: fln.Priority.high,
+            styleInformation: fln.BigTextStyleInformation(body),
+          ),
+        ),
+        androidScheduleMode: fln.AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    } catch (e) {
+      _log.warning('Could not schedule plan reminder: ${e.runtimeType}');
+    }
+  }
+
+  Future<void> cancelEsimCardReminder(int id) async {
+    if (kIsWeb || !PlatformX.isAndroid) return;
+    try {
+      await init();
+      await _notificationsPlugin.cancel(id: id);
+    } catch (e) {
+      _log.warning('Could not cancel plan reminder: ${e.runtimeType}');
     }
   }
 

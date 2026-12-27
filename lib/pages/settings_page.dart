@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../settings/app_settings.dart';
 import '../plugins/plugin_base.dart';
@@ -7,6 +8,8 @@ import '../widgets/styled_header_scaffold.dart';
 import 'dart:io' as io;
 import 'package:path/path.dart' as path;
 import '../services/database_service.dart';
+import '../services/esim_traffic_service.dart';
+import '../widgets/profiles_screen/esimcard_module_missing.dart';
 import '../services/rsp_proxy_config.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
@@ -275,6 +278,7 @@ class SettingsPage extends StatelessWidget {
                         ),
                       ),
                     ),
+                    _buildTrafficSwitcher(context, width),
                     _buildResponsiveTile(
                       context,
                       screenWidth: width,
@@ -290,8 +294,12 @@ class SettingsPage extends StatelessWidget {
                           color: Colors.red,
                         ),
                       ),
-                      title: 'Redaction',
-                      subtitle: 'Control on-screen privacy for profile data',
+                      title: esimCardRussian(context)
+                          ? 'Скрытие данных'
+                          : 'Redaction',
+                      subtitle: esimCardRussian(context)
+                          ? 'Прятать номера eSIM на экране'
+                          : 'Control on-screen privacy for profile data',
                       child: Icon(
                         Icons.chevron_right,
                         color: AppTheme.onSurfaceVerySubtle(context),
@@ -821,6 +829,42 @@ class SettingsPage extends StatelessWidget {
         (v) => settings.setLoadProfileIcons(v),
       ),
       onTap: () => settings.setLoadProfileIcons(!settings.loadProfileIcons),
+    );
+  }
+
+  /// EsimCard: the balance row on eSIM cards.
+  Widget _buildTrafficSwitcher(BuildContext context, double screenWidth) {
+    final service = EsimTrafficService.instance;
+    unawaited(service.restore());
+    return ListenableBuilder(
+      listenable: service,
+      builder: (context, _) {
+        final ru = esimCardRussian(context);
+        return _buildResponsiveTile(
+          context,
+          screenWidth: screenWidth,
+          icon: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.blue.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.data_usage_rounded,
+              size: 20,
+              color: Colors.blue,
+            ),
+          ),
+          title: ru ? 'Остаток трафика' : 'Data balance',
+          subtitle: ru ? 'Показывать на карточках eSIM' : 'Show on eSIM cards',
+          child: _buildCustomSwitch(
+            context,
+            service.enabled,
+            (v) => service.setEnabled(v),
+          ),
+          onTap: () => service.setEnabled(!service.enabled),
+        );
+      },
     );
   }
 

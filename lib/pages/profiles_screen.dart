@@ -72,6 +72,7 @@ import '../widgets/profiles_screen/state_messages.dart';
 import '../widgets/profiles_screen/error_state.dart';
 import '../widgets/profiles_screen/profiles_header.dart';
 import '../services/deep_link_service.dart';
+import '../services/esim_traffic_service.dart';
 import '../widgets/log_console.dart';
 import '../vowifi/vowifi_page.dart';
 import '../vowifi/vowifi_service.dart';
@@ -3201,6 +3202,7 @@ class _ProfilesScreenState extends State<ProfilesScreen>
         final channel = await _manager.openSession();
         try {
           await _manager.deleteProfile(p.rawIccid, useChannel: channel);
+          unawaited(EsimTrafficService.instance.forget(p.iccid));
 
           if (mounted && _selectedReader?.id == reader.id) {
             setState(() {
@@ -3345,6 +3347,13 @@ class _ProfilesScreenState extends State<ProfilesScreen>
             value: 'plugin_${e.key}',
           ),
         ),
+        if (EsimTrafficService.instance.enabled &&
+            EsimTrafficService.instance.isHidden(profile.iccid))
+          AdaptiveContextMenuItem(
+            label: esimCardRussian(context) ? 'Остаток трафика' : 'Data balance',
+            icon: Icons.data_usage_rounded,
+            value: 'traffic',
+          ),
         AdaptiveContextMenuItem(
           label: AppLocalizations.of(context)!.details,
           icon: Icons.info_outline_rounded,
@@ -3387,6 +3396,9 @@ class _ProfilesScreenState extends State<ProfilesScreen>
     );
 
     if (result == 'usage') _showDataUsageDialog(profile);
+    if (result == 'traffic') {
+      unawaited(EsimTrafficService.instance.setHidden(profile.iccid, false));
+    }
     if (result?.startsWith('plugin_') ?? false) {
       final index = int.tryParse(result!.substring(7));
       if (index != null && index < pluginActions.length) {

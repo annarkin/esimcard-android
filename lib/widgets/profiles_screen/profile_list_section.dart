@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import '../../settings/app_settings.dart';
 import '../../plugins/plugin_manager.dart';
+import '../../services/esim_traffic_service.dart';
 import '../../theme/adaptive_layout.dart';
 
 class ProfileListSection extends StatefulWidget {
@@ -69,7 +70,10 @@ class _ProfileListSectionState extends State<ProfileListSection> {
         isDeleting: widget.deletingIccid == p.iccid,
         isLocked: widget.isLocked,
         isCompact: isCompact,
-        onToggle: (v) => widget.onToggle(p, v),
+        onToggle: (v) {
+          EsimTrafficService.instance.collapse();
+          widget.onToggle(p, v);
+        },
         onMenu: () => widget.onMenu(p, cardKey),
         onTagTap: () => widget.onTagTap(p),
       ),

@@ -15,6 +15,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../services/profile_size_prediction_service.dart';
 import '../plugins/plugin_manager.dart';
 import 'profile_card_bottom.dart';
+import 'esimcard_traffic_strip.dart';
 import '../utils/profile_redaction.dart';
 
 class _Base64ImageCache {
@@ -261,6 +262,14 @@ class ProfileCard extends StatelessWidget {
                           return const SizedBox.shrink();
                         },
                       ),
+                      // Not for test and provisioning profiles.
+                      if (profile.profileClass != 0 &&
+                          profile.profileClass != 1)
+                        EsimCardTrafficStrip(
+                          key: ValueKey('traffic-${profile.iccid}'),
+                          iccid: profile.iccid,
+                          name: profile.displayName,
+                        ),
                     ],
                   ),
                 ),
@@ -942,7 +951,7 @@ class ProfileSizeBadge extends StatelessWidget {
   }
 
   Widget _buildSizeOrPrediction(BuildContext context, int? size) {
-    if (size != null && size > 0) return _buildSizeBadge(size, theme);
+    if (size != null && size > 0) return _buildSizeBadge(context, size, theme);
     if (!AppSettings().estimateProfileSize) return const SizedBox.shrink();
     final predictions = ProfileSizePredictionService();
     predictions.ensureLoaded();
@@ -958,14 +967,14 @@ class ProfileSizeBadge extends StatelessWidget {
           serviceProviderName: profile.serviceProviderName,
         );
         return predicted != null && predicted > 0
-            ? _buildEstimatedSizeBadge(predicted, theme)
+            ? _buildEstimatedSizeBadge(context, predicted, theme)
             : const SizedBox.shrink();
       },
     );
   }
 
-  Widget _buildSizeBadge(int size, ThemeData theme) {
-    final sizeStr = SizeFormatter.format(size);
+  Widget _buildSizeBadge(BuildContext context, int size, ThemeData theme) {
+    final sizeStr = SizeFormatter.local(context, size);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -987,8 +996,12 @@ class ProfileSizeBadge extends StatelessWidget {
     );
   }
 
-  Widget _buildEstimatedSizeBadge(int size, ThemeData theme) {
-    final sizeStr = "~${SizeFormatter.format(size, precision: 0)}";
+  Widget _buildEstimatedSizeBadge(
+    BuildContext context,
+    int size,
+    ThemeData theme,
+  ) {
+    final sizeStr = "~${SizeFormatter.local(context, size, precision: 0)}";
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
