@@ -155,6 +155,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
         color: loading ? muted : primary,
         loading: loading,
         onTap: loading ? null : (unavailable ? _service.collapse : _firstTap),
+        endsWithLink: unavailable,
         body: loading
             ? null
             : unavailable
@@ -163,8 +164,8 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
                 children: [
                   Text(
                     _ru
-                        ? 'Остаток виден только у eSIM, купленных на esimcard.ru.'
-                        : 'Balance is shown only for eSIMs bought at esimcard.ru.',
+                        ? 'Только для eSIM с esimcard.ru'
+                        : 'Only for eSIMs from esimcard.ru',
                     style: small,
                   ),
                   _link(
@@ -253,6 +254,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
         if (_open) _refresh();
       },
       body: _open ? body : null,
+      endsWithLink: low,
     );
   }
 
@@ -316,7 +318,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
             alignment: AlignmentDirectional.centerStart,
             child: _buy(
               theme,
-              padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 24, 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(0, 4, 24, 10),
             ),
           ),
       ],
@@ -388,9 +390,9 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     VoidCallback onTap, {
     EdgeInsetsGeometry padding = const EdgeInsetsDirectional.fromSTEB(
       0,
-      8,
+      4,
       24,
-      8,
+      10,
     ),
   }) => _plain(
     onTap: onTap,
@@ -438,6 +440,8 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     Widget? body,
     Widget? trailing,
     bool loading = false,
+    // The link has its own bottom space, so that it is easier to tap.
+    bool endsWithLink = false,
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -453,7 +457,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
         onTap: onTap ?? (loading ? () {} : null),
         child: Padding(
           padding: trailing == null
-              ? const EdgeInsets.fromLTRB(16, 9, 16, 10)
+              ? EdgeInsets.fromLTRB(16, 9, 16, body == null ? 10 : 3)
               : const EdgeInsets.only(left: 16),
           child: Row(
             children: [
@@ -491,7 +495,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
         child: body == null
             ? const SizedBox(width: double.infinity)
             : Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                padding: EdgeInsets.fromLTRB(16, 0, 16, endsWithLink ? 0 : 10),
                 child: SizedBox(width: double.infinity, child: body),
               ),
       ),

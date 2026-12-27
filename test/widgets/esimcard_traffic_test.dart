@@ -254,7 +254,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Остаток виден только у eSIM, купленных на esimcard.ru.',
+        'Только для eSIM с esimcard.ru',
       ),
       findsOneWidget,
     );
