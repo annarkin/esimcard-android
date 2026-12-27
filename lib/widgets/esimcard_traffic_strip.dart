@@ -359,18 +359,39 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
           ),
   );
 
-  Widget _buy(ThemeData theme) => Padding(
-    padding: const EdgeInsets.only(top: 10),
-    child: FilledButton(
-      onPressed: () => launchUrl(
+  /// A small link, the same size as "Остаток трафика" (Anton, 27.12.2026).
+  Widget _buy(ThemeData theme) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: InkWell(
+      onTap: () => launchUrl(
         Uri.parse(EsimCardSupportBar.tariffsUrl),
         mode: LaunchMode.externalApplication,
       ),
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(44),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(0, 10, 12, 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.shopping_cart_outlined,
+              size: 18,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                _ru ? 'Купить ещё' : 'Buy more',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      child: Text(_ru ? 'Купить ещё' : 'Buy more'),
     ),
   );
 

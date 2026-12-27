@@ -184,6 +184,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('336 МБ из 5 ГБ'), findsOneWidget);
     expect(find.text('Купить ещё'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
     await save(tester, '3-low');
   });
 
