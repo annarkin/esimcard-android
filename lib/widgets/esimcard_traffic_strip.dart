@@ -35,6 +35,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
 
   EsimTrafficService get _service => EsimTrafficService.instance;
   bool _ru = true;
+  bool _open = false;
 
   @override
   void initState() {
@@ -65,6 +66,12 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   }
 
   void _load() => _service.load(widget.iccid, reminder: _reminder);
+
+  /// The answer to the first tap is shown open.
+  void _firstTap() {
+    _open = true;
+    _load();
+  }
 
   TrafficReminder? _reminder(EsimTraffic t) {
     if (!AppSettings().enableScheduledNotifications || t.until == null) {
@@ -135,155 +142,137 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.65);
     final small = TextStyle(fontSize: 12, height: 1.4, color: muted);
+    final primary = theme.colorScheme.primary;
     final t = _service.traffic(widget.iccid);
     final loading = _service.isLoading(widget.iccid);
     final failed = _service.hasFailed(widget.iccid);
+    final label = _ru ? 'Остаток трафика' : 'Data balance';
 
     if (t == null) {
-      if (_service.isUnavailable(widget.iccid)) {
-        return _frame(
-          theme,
-          Text(
-            _ru
-                ? 'Остаток виден только у eSIM, купленных на esimcard.ru.'
-                : 'Balance is shown only for eSIMs bought at esimcard.ru.',
-            style: small,
-          ),
-        );
-      }
+      final unavailable = _service.isUnavailable(widget.iccid);
       return _frame(
         theme,
-        Row(
-          children: [
-            if (loading)
-              const LoadingSpinner(size: 16, strokeWidth: 2)
-            else
-              Icon(
-                Icons.data_usage_rounded,
-                size: 18,
-                color: theme.colorScheme.primary,
-              ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                loading
-                    ? (_ru ? 'Проверяем…' : 'Checking…')
-                    : failed
-                    ? (_ru
-                          ? 'Не удалось получить данные. Проверьте интернет и нажмите ещё раз.'
-                          : 'Could not get data. Check the internet and tap again.')
-                    : (_ru ? 'Остаток трафика' : 'Data balance'),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: loading ? muted : theme.colorScheme.primary,
-                ),
-              ),
-            ),
-          ],
-        ),
-        onTap: loading ? null : _load,
+        title: loading ? (_ru ? 'Проверяем…' : 'Checking…') : label,
+        color: loading ? muted : primary,
+        loading: loading,
+        onTap: loading ? null : (unavailable ? _service.collapse : _firstTap),
+        body: loading
+            ? null
+            : unavailable
+            ? Text(
+                _ru
+                    ? 'Остаток виден только у eSIM, купленных на esimcard.ru.'
+                    : 'Balance is shown only for eSIMs bought at esimcard.ru.',
+                style: small,
+              )
+            : failed
+            ? Text(
+                _ru
+                    ? 'Не удалось получить данные. Проверьте интернет и нажмите ещё раз.'
+                    : 'Could not get data. Check the internet and tap again.',
+                style: small,
+              )
+            : null,
       );
     }
 
     final now = DateTime.now();
     final state = t.stateAt(now);
-    final big = TextStyle(
-      fontSize: 16,
-      fontWeight: FontWeight.w600,
-      color: theme.colorScheme.onSurface,
-    );
+    final low = state == 'active' && t.lowAt(now);
+    final rest = t.until == null ? '' : _rest(t.until!);
+    final title = switch (state) {
+      'used' => _ru ? 'Трафик закончился' : 'No data left',
+      'expired' => _ru ? 'Срок закончился' : 'Plan has ended',
+      'cancelled' => _ru ? 'eSIM отменена' : 'eSIM is cancelled',
+      'active' when t.daily => _ru ? 'Осталось $rest' : '$rest left',
+      'active' => '$label: ${_volume(t.left)}',
+      _ => t.daily ? label : '$label: ${_volume(t.total)}',
+    };
 
+    final Widget body;
     if (state == 'used' || state == 'expired') {
-      return _frame(
-        theme,
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              state == 'used'
-                  ? (_ru ? 'Трафик закончился' : 'No data left')
-                  : (_ru ? 'Срок закончился' : 'Plan has ended'),
-              style: big,
-            ),
-            _buy(theme),
-          ],
-        ),
+      body = _buy(theme);
+    } else if (state == 'cancelled') {
+      body = Text(
+        _ru ? 'Напишите в поддержку.' : 'Contact support.',
+        style: small,
       );
-    }
-    if (state == 'cancelled') {
-      return _frame(
-        theme,
-        Text(
-          _ru
-              ? 'eSIM отменена. Напишите в поддержку.'
-              : 'eSIM is cancelled. Contact support.',
-          style: small,
-        ),
-      );
-    }
-    if (state != 'active') {
-      return _frame(
-        theme,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!t.daily) Text(_volume(t.total), style: big),
+    } else if (state == 'active') {
+      body = _active(theme, small, t, low: low, rest: rest, loading: loading);
+    } else {
+      body = Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _ru
+                      ? 'Срок начнётся в поездке.'
+                      : 'The plan starts on your trip.',
+                  style: small,
+                ),
+                if (t.before != null)
                   Text(
                     _ru
-                        ? 'Срок начнётся в поездке.'
-                        : 'The plan starts on your trip.',
+                        ? 'Активируйте до ${_day(t.before!)} ${t.before!.year}.'
+                        : 'Activate before ${_day(t.before!)} ${t.before!.year}.',
                     style: small,
                   ),
-                  if (t.before != null)
-                    Text(
-                      _ru
-                          ? 'Активируйте до ${_day(t.before!)} ${t.before!.year}.'
-                          : 'Activate before ${_day(t.before!)} ${t.before!.year}.',
-                      style: small,
-                    ),
-                  if (failed) _offline(small),
-                ],
-              ),
+                if (failed) _offline(small),
+              ],
             ),
-            _refreshButton(theme, loading),
-          ],
-        ),
+          ),
+          _refreshButton(theme, loading),
+        ],
       );
     }
 
-    final low = t.lowAt(now);
-    final color = low ? theme.colorScheme.error : theme.colorScheme.primary;
-    final rest = t.until == null ? '' : _rest(t.until!);
-    final updated = t.updated;
     return _frame(
       theme,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      title: title,
+      color: low ? theme.colorScheme.error : primary,
+      onTap: () {
+        setState(() => _open = !_open);
+        if (_open) _refresh();
+      },
+      body: _open ? body : null,
+    );
+  }
+
+  Widget _active(
+    ThemeData theme,
+    TextStyle small,
+    EsimTraffic t, {
+    required bool low,
+    required String rest,
+    required bool loading,
+  }) {
+    final color = low ? theme.colorScheme.error : theme.colorScheme.primary;
+    final updated = t.updated;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!t.daily) ...[
           Row(
             children: [
               Expanded(
                 child: Text(
-                  t.daily
-                      ? (_ru ? 'Осталось $rest' : '$rest left')
-                      : (_ru
-                            ? '${_volume(t.left)} из ${_volume(t.total)}'
-                            : '${_volume(t.left)} of ${_volume(t.total)}'),
-                  style: low ? big.copyWith(color: color) : big,
+                  _ru
+                      ? '${_volume(t.left)} из ${_volume(t.total)}'
+                      : '${_volume(t.left)} of ${_volume(t.total)}',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: low ? color : theme.colorScheme.onSurface,
+                  ),
                 ),
               ),
-              if (!t.daily) ...[
-                const SizedBox(width: 8),
-                Text(rest, style: small),
-              ],
+              const SizedBox(width: 8),
+              Text(rest, style: small),
             ],
           ),
-          if (!t.daily && t.total > 0)
+          if (t.total > 0)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 7),
               child: LinearProgressIndicator(
@@ -296,43 +285,43 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
                 ),
               ),
             ),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (t.daily)
-                      Text(
-                        _ru
-                            ? 'Израсходовано всего ${_volume(t.used)}'
-                            : 'Used in total ${_volume(t.used)}',
-                        style: small,
-                      ),
-                    if (t.until != null)
-                      Text(
-                        _ru
-                            ? 'До ${_day(t.until!)}, ${_time(t.until!)}'
-                            : 'Until ${_day(t.until!)}, ${_time(t.until!)}',
-                        style: small,
-                      ),
-                    if (updated != null)
-                      Text(
-                        _ru
-                            ? 'Обновлено ${_day(updated)}, ${_time(updated)}'
-                            : 'Updated ${_day(updated)}, ${_time(updated)}',
-                        style: small.copyWith(fontSize: 11),
-                      ),
-                    if (failed) _offline(small),
-                  ],
-                ),
-              ),
-              _refreshButton(theme, loading),
-            ],
-          ),
-          if (low) _buy(theme),
         ],
-      ),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (t.daily)
+                    Text(
+                      _ru
+                          ? 'Израсходовано всего ${_volume(t.used)}'
+                          : 'Used in total ${_volume(t.used)}',
+                      style: small,
+                    ),
+                  if (t.until != null)
+                    Text(
+                      _ru
+                          ? 'До ${_day(t.until!)}, ${_time(t.until!)}'
+                          : 'Until ${_day(t.until!)}, ${_time(t.until!)}',
+                      style: small,
+                    ),
+                  if (updated != null)
+                    Text(
+                      _ru
+                          ? 'Обновлено ${_day(updated)}, ${_time(updated)}'
+                          : 'Updated ${_day(updated)}, ${_time(updated)}',
+                      style: small,
+                    ),
+                  if (_service.hasFailed(widget.iccid)) _offline(small),
+                ],
+              ),
+            ),
+            _refreshButton(theme, loading),
+          ],
+        ),
+        if (low) _buy(theme),
+      ],
     );
   }
 
@@ -344,16 +333,17 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   );
 
   Widget _refreshButton(ThemeData theme, bool loading) => SizedBox(
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     child: loading
-        ? const Center(child: LoadingSpinner(size: 18, strokeWidth: 2))
+        ? const Center(child: LoadingSpinner(size: 16, strokeWidth: 2))
         : IconButton(
             onPressed: _load,
+            padding: EdgeInsets.zero,
             tooltip: _ru ? 'Обновить' : 'Refresh',
             icon: Icon(
               Icons.refresh_rounded,
-              size: 22,
+              size: 20,
               color: theme.colorScheme.primary,
             ),
           ),
@@ -362,55 +352,97 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   /// A small link, the same size as "Остаток трафика" (Anton, 27.12.2026).
   Widget _buy(ThemeData theme) => Align(
     alignment: AlignmentDirectional.centerStart,
-    child: InkWell(
+    child: _plain(
       onTap: () => launchUrl(
         Uri.parse(EsimCardSupportBar.tariffsUrl),
         mode: LaunchMode.externalApplication,
       ),
-      borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(0, 10, 12, 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.shopping_cart_outlined,
-              size: 18,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                _ru ? 'Купить ещё' : 'Buy more',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-            ),
-          ],
+        padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 24, 8),
+        child: Text(
+          _ru ? 'Купить ещё' : 'Buy more',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.primary,
+          ),
         ),
       ),
     ),
   );
 
-  Widget _frame(ThemeData theme, Widget child, {VoidCallback? onTap}) =>
-      Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
-            ),
-          ),
-        ),
-        child: InkWell(
+  /// Tappable text without any outline or pressed background.
+  Widget _plain({required VoidCallback? onTap, required Widget child}) =>
+      Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            child: child,
-          ),
+          child: child,
         ),
       );
+
+  /// Thin line, one small row, and the details when it is open.
+  Widget _frame(
+    ThemeData theme, {
+    required String title,
+    required Color color,
+    required VoidCallback? onTap,
+    Widget? body,
+    bool loading = false,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Divider(
+        height: 1,
+        thickness: 0.5,
+        indent: 16,
+        endIndent: 16,
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
+      ),
+      _plain(
+        // Taps while loading must not open the card menu behind the strip.
+        onTap: onTap ?? () {},
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 9, 16, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (loading)
+                const LoadingSpinner(size: 14, strokeWidth: 2)
+              else
+                Icon(
+                  body == null
+                      ? Icons.keyboard_arrow_down_rounded
+                      : Icons.keyboard_arrow_up_rounded,
+                  size: 18,
+                  color: color,
+                ),
+            ],
+          ),
+        ),
+      ),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        alignment: Alignment.topCenter,
+        child: body == null
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 12, 10),
+                child: SizedBox(width: double.infinity, child: body),
+              ),
+      ),
+    ],
+  );
 }

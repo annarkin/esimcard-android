@@ -169,6 +169,16 @@ void main() {
     expect(find.text('4,4 ГБ из 5 ГБ'), findsOneWidget);
     expect(find.text('28 дней'), findsOneWidget);
     expect(find.text('Купить ещё'), findsNothing);
+    // Fold and unfold with the same row; the number stays visible.
+    await tester.tap(find.text('Остаток трафика: 4,4 ГБ'));
+    await tester.pumpAndSettle();
+    expect(find.text('4,4 ГБ из 5 ГБ'), findsNothing);
+    expect(find.text('Остаток трафика: 4,4 ГБ'), findsOneWidget);
+    await save(tester, '2-active-folded');
+    await tester.tap(find.text('Остаток трафика: 4,4 ГБ'));
+    await tester.pumpAndSettle();
+    expect(find.text('4,4 ГБ из 5 ГБ'), findsOneWidget);
+    expect(asked, hasLength(1));
     final r = reminders.scheduled.values.single;
     expect(r.$1.difference(DateTime.now()).inDays, 27);
     expect(r.$2, startsWith('eSIM Таиланд заканчивается завтра в '));
@@ -215,8 +225,25 @@ void main() {
       await tester.tap(find.text('Остаток трафика'));
       await tester.pumpAndSettle();
       expect(find.text(text), findsOneWidget);
+      expect(
+        find.text('Купить ещё'),
+        state == 'active' ? findsNothing : findsOneWidget,
+      );
       await save(tester, shot);
     }
+  });
+
+  testWidgets('after a restart the row is folded with the number', (
+    tester,
+  ) async {
+    phone(tester);
+    reply = () => _answer('active', left: 336 * 1048576);
+    await EsimTrafficService.instance.load(_iccid);
+    EsimTrafficService.instance = service();
+    await show(tester);
+    expect(find.text('Остаток трафика: 336 МБ'), findsOneWidget);
+    expect(find.text('Купить ещё'), findsNothing);
+    await save(tester, '3-low-folded');
   });
 
   testWidgets('unknown eSIM folds back', (tester) async {
@@ -247,7 +274,7 @@ void main() {
     await save(tester, '8-offline-first');
     online = true;
     reply = () => _answer('active', left: 4 * _gb);
-    await tester.tap(find.textContaining('Проверьте интернет'));
+    await tester.tap(find.text('Остаток трафика'));
     await tester.pumpAndSettle();
     expect(find.text('4 ГБ из 5 ГБ'), findsOneWidget);
     online = false;
@@ -304,7 +331,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.data_usage_rounded), findsNothing);
+    expect(find.text('Остаток трафика'), findsNothing);
     expect(asked, isEmpty);
     expect(EsimTrafficService.isRussian('8999701560000000001'), isFalse);
     expect(EsimTrafficService.isRussian(_iccid), isFalse);
