@@ -84,7 +84,7 @@ class RedactionSettingsPage extends StatelessWidget {
                     context,
                     title: ru ? 'Страна и оператор' : 'Fake Profile',
                     value: AppSettings().flagRedactionMode,
-                    items: const {
+                    items: {
                       FlagRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
                       FlagRedactionMode.shuffledFlags: ru ? 'Показывать вымышленные' : 'Use fake local profile',
                     },
@@ -94,7 +94,7 @@ class RedactionSettingsPage extends StatelessWidget {
                     context,
                     title: ru ? 'Название' : 'Nickname',
                     value: AppSettings().nicknameRedactionMode,
-                    items: const {
+                    items: {
                       NicknameRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
                       NicknameRedactionMode.redactPhoneNumbers:
                           ru ? 'Скрывать номера телефонов' : 'Redact phone numbers',
@@ -106,7 +106,7 @@ class RedactionSettingsPage extends StatelessWidget {
                     context,
                     title: ru ? 'Оператор' : 'Redact Carrier',
                     value: AppSettings().operatorRedactionMode,
-                    items: const {
+                    items: {
                       OperatorRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
                       OperatorRedactionMode.countryName: ru ? 'Показывать только страну' : 'Display country only',
                     },
@@ -116,7 +116,7 @@ class RedactionSettingsPage extends StatelessWidget {
                     context,
                     title: ru ? 'Теги' : 'Tags',
                     value: AppSettings().tagsRedactionMode,
-                    items: const {
+                    items: {
                       TagsRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
                       TagsRedactionMode.hideTags: ru ? 'Скрывать' : 'Hide tags',
                     },
@@ -126,7 +126,7 @@ class RedactionSettingsPage extends StatelessWidget {
                     context,
                     title: ru ? 'Значок' : 'Icon',
                     value: AppSettings().iconRedactionMode,
-                    items: const {
+                    items: {
                       IconRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
                       IconRedactionMode.hideIcon: ru ? 'Скрывать' : 'Hide icon',
                       IconRedactionMode.randomIcon: ru ? 'Случайный значок' : 'Use random icon',
