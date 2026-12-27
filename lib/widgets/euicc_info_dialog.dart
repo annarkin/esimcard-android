@@ -4,6 +4,8 @@ import '../models/asn1/rsp_definitions.g.dart';
 import '../theme/app_theme.dart';
 import '../utils/hex_utils.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/size_formatter.dart';
+import 'profiles_screen/esimcard_module_missing.dart';
 
 class EuiccInfoDialog {
   /// [configured] is the ES10a GetEuiccConfiguredAddresses response. It is
@@ -173,6 +175,31 @@ class EuiccInfoDialog {
                               l10n.firmwareVersion,
                               formatVer(info2.euiccFirmwareVersion),
                             ),
+                            // EsimCard: RAM moved here from the main screen.
+                            if (info2.extCardResource?.freeNonVolatileMemory !=
+                                null)
+                              row(
+                                esimCardRussian(context)
+                                    ? 'Свободная память'
+                                    : 'Free memory',
+                                SizeFormatter.local(
+                                  context,
+                                  info2.extCardResource!.freeNonVolatileMemory,
+                                ),
+                                isMono: false,
+                              ),
+                            if (info2.extCardResource?.freeVolatileMemory !=
+                                null)
+                              row(
+                                esimCardRussian(context)
+                                    ? 'Оперативная память'
+                                    : 'Free RAM',
+                                SizeFormatter.local(
+                                  context,
+                                  info2.extCardResource!.freeVolatileMemory,
+                                ),
+                                isMono: false,
+                              ),
 
                             const SizedBox(height: 8),
                             Divider(color: theme.dividerColor),

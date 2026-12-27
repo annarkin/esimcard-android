@@ -363,14 +363,19 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     width: 40,
     height: 40,
     child: loading
-        ? const Center(child: LoadingSpinner(size: 16, strokeWidth: 2))
+        ? const Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: LoadingSpinner(size: 16, strokeWidth: 2),
+          )
         : IconButton(
             onPressed: _load,
             padding: EdgeInsets.zero,
+            // Under the arrow of the row, at the same right edge.
+            alignment: AlignmentDirectional.centerEnd,
             tooltip: _ru ? 'Обновить' : 'Refresh',
             icon: Icon(
               Icons.refresh_rounded,
-              size: 20,
+              size: 18,
               color: theme.colorScheme.primary,
             ),
           ),
@@ -486,7 +491,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
         child: body == null
             ? const SizedBox(width: double.infinity)
             : Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 12, 10),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: SizedBox(width: double.infinity, child: body),
               ),
       ),

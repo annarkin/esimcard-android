@@ -82,11 +82,11 @@ class RedactionSettingsPage extends StatelessWidget {
                 children: [
                   _buildDropdownTile<FlagRedactionMode>(
                     context,
-                    title: ru ? 'Страна и оператор' : 'Fake Profile',
+                    title: ru ? 'Вымышленные данные' : 'Fake Profile',
                     value: AppSettings().flagRedactionMode,
                     items: {
-                      FlagRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
-                      FlagRedactionMode.shuffledFlags: ru ? 'Показывать вымышленные' : 'Use fake local profile',
+                      FlagRedactionMode.none: ru ? 'Выключено' : 'No redaction',
+                      FlagRedactionMode.shuffledFlags: ru ? 'Включено' : 'Use fake local profile',
                     },
                     onChanged: AppSettings().setFlagRedactionMode,
                   ),
@@ -95,7 +95,7 @@ class RedactionSettingsPage extends StatelessWidget {
                     title: ru ? 'Название' : 'Nickname',
                     value: AppSettings().nicknameRedactionMode,
                     items: {
-                      NicknameRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
+                      NicknameRedactionMode.none: ru ? 'Показывать' : 'No redaction',
                       NicknameRedactionMode.redactPhoneNumbers:
                           ru ? 'Скрывать номера телефонов' : 'Redact phone numbers',
                       NicknameRedactionMode.hideNickname: ru ? 'Не показывать' : "Don't show nickname",
@@ -107,7 +107,7 @@ class RedactionSettingsPage extends StatelessWidget {
                     title: ru ? 'Оператор' : 'Redact Carrier',
                     value: AppSettings().operatorRedactionMode,
                     items: {
-                      OperatorRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
+                      OperatorRedactionMode.none: ru ? 'Показывать' : 'No redaction',
                       OperatorRedactionMode.countryName: ru ? 'Показывать только страну' : 'Display country only',
                     },
                     onChanged: AppSettings().setOperatorRedactionMode,
@@ -117,7 +117,7 @@ class RedactionSettingsPage extends StatelessWidget {
                     title: ru ? 'Теги' : 'Tags',
                     value: AppSettings().tagsRedactionMode,
                     items: {
-                      TagsRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
+                      TagsRedactionMode.none: ru ? 'Показывать' : 'No redaction',
                       TagsRedactionMode.hideTags: ru ? 'Скрывать' : 'Hide tags',
                     },
                     onChanged: AppSettings().setTagsRedactionMode,
@@ -127,7 +127,7 @@ class RedactionSettingsPage extends StatelessWidget {
                     title: ru ? 'Значок' : 'Icon',
                     value: AppSettings().iconRedactionMode,
                     items: {
-                      IconRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
+                      IconRedactionMode.none: ru ? 'Показывать' : 'No redaction',
                       IconRedactionMode.hideIcon: ru ? 'Скрывать' : 'Hide icon',
                       IconRedactionMode.randomIcon: ru ? 'Случайный значок' : 'Use random icon',
                     },
@@ -328,30 +328,18 @@ class RedactionSettingsPage extends StatelessWidget {
     required Future<void> Function(T value) onChanged,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  items[value] ?? '',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.onSurfaceSubtle(context),
-                  ),
-                ),
-              ],
+            // The current choice is shown in the menu on the right only.
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
             ),
           ),
           const SizedBox(width: 12),
