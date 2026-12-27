@@ -17,33 +17,35 @@ class RedactionSettingsPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: AppSettings(),
       builder: (context, _) {
+        // Texts agreed with Anton (27.12.2026).
+        final ru = esimCardRussian(context);
         return StyledHeaderScaffold(
-          title: esimCardRussian(context) ? 'Скрытие данных' : 'Redaction',
-          subtitle: 'Control what the app reveals on screen',
+          title: ru ? 'Скрытие данных' : 'Redaction',
+          subtitle: ru ? 'Что приложение показывает на экране' : 'Control what the app reveals on screen',
           body: ListView(
             padding: const EdgeInsets.all(20),
             children: [
               _buildSection(
                 context,
-                title: 'Identifiers',
+                title: ru ? 'Номера' : 'Identifiers',
                 children: [
                   _buildSegmentPreviewTile(
                     context,
-                    title: 'EID',
+                    title: ru ? 'EID (номер модуля)' : 'EID',
                     preview: ProfileRedaction.redactEidPreview(_sampleEid),
                     toggles: [
                       _SegmentToggle(
-                        label: 'First 8',
+                        label: ru ? 'Первые 8' : 'First 8',
                         value: AppSettings().redactEidFirst,
                         onChanged: AppSettings().setRedactEidFirst,
                       ),
                       _SegmentToggle(
-                        label: 'Mid 16',
+                        label: ru ? 'Средние 16' : 'Mid 16',
                         value: AppSettings().redactEidMiddle,
                         onChanged: AppSettings().setRedactEidMiddle,
                       ),
                       _SegmentToggle(
-                        label: 'Last 10',
+                        label: ru ? 'Последние 10' : 'Last 10',
                         value: AppSettings().redactEidLast,
                         onChanged: AppSettings().setRedactEidLast,
                       ),
@@ -51,21 +53,21 @@ class RedactionSettingsPage extends StatelessWidget {
                   ),
                   _buildSegmentPreviewTile(
                     context,
-                    title: 'ICCID',
+                    title: ru ? 'ICCID (номер eSIM)' : 'ICCID',
                     preview: ProfileRedaction.redactIccidPreview(_sampleIccid),
                     toggles: [
                       _SegmentToggle(
-                        label: 'First 8',
+                        label: ru ? 'Первые 8' : 'First 8',
                         value: AppSettings().redactIccidFirst,
                         onChanged: AppSettings().setRedactIccidFirst,
                       ),
                       _SegmentToggle(
-                        label: 'Mid 6',
+                        label: ru ? 'Средние 6' : 'Mid 6',
                         value: AppSettings().redactIccidMiddle,
                         onChanged: AppSettings().setRedactIccidMiddle,
                       ),
                       _SegmentToggle(
-                        label: 'Last 6',
+                        label: ru ? 'Последние 6' : 'Last 6',
                         value: AppSettings().redactIccidLast,
                         onChanged: AppSettings().setRedactIccidLast,
                       ),
@@ -76,58 +78,58 @@ class RedactionSettingsPage extends StatelessWidget {
               const SizedBox(height: 24),
               _buildSection(
                 context,
-                title: 'Profile Content',
+                title: ru ? 'Карточка eSIM' : 'Profile Content',
                 children: [
                   _buildDropdownTile<FlagRedactionMode>(
                     context,
-                    title: 'Fake Profile',
+                    title: ru ? 'Страна и оператор' : 'Fake Profile',
                     value: AppSettings().flagRedactionMode,
                     items: const {
-                      FlagRedactionMode.none: 'No redaction',
-                      FlagRedactionMode.shuffledFlags: 'Use fake local profile',
+                      FlagRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
+                      FlagRedactionMode.shuffledFlags: ru ? 'Показывать вымышленные' : 'Use fake local profile',
                     },
                     onChanged: AppSettings().setFlagRedactionMode,
                   ),
                   _buildDropdownTile<NicknameRedactionMode>(
                     context,
-                    title: 'Nickname',
+                    title: ru ? 'Название' : 'Nickname',
                     value: AppSettings().nicknameRedactionMode,
                     items: const {
-                      NicknameRedactionMode.none: 'No redaction',
+                      NicknameRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
                       NicknameRedactionMode.redactPhoneNumbers:
-                          'Redact phone numbers',
-                      NicknameRedactionMode.hideNickname: "Don't show nickname",
+                          ru ? 'Скрывать номера телефонов' : 'Redact phone numbers',
+                      NicknameRedactionMode.hideNickname: ru ? 'Не показывать' : "Don't show nickname",
                     },
                     onChanged: AppSettings().setNicknameRedactionMode,
                   ),
                   _buildDropdownTile<OperatorRedactionMode>(
                     context,
-                    title: 'Redact Carrier',
+                    title: ru ? 'Оператор' : 'Redact Carrier',
                     value: AppSettings().operatorRedactionMode,
                     items: const {
-                      OperatorRedactionMode.none: 'No redaction',
-                      OperatorRedactionMode.countryName: 'Display country only',
+                      OperatorRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
+                      OperatorRedactionMode.countryName: ru ? 'Показывать только страну' : 'Display country only',
                     },
                     onChanged: AppSettings().setOperatorRedactionMode,
                   ),
                   _buildDropdownTile<TagsRedactionMode>(
                     context,
-                    title: 'Tags',
+                    title: ru ? 'Теги' : 'Tags',
                     value: AppSettings().tagsRedactionMode,
                     items: const {
-                      TagsRedactionMode.none: 'No redaction',
-                      TagsRedactionMode.hideTags: 'Hide tags',
+                      TagsRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
+                      TagsRedactionMode.hideTags: ru ? 'Скрывать' : 'Hide tags',
                     },
                     onChanged: AppSettings().setTagsRedactionMode,
                   ),
                   _buildDropdownTile<IconRedactionMode>(
                     context,
-                    title: 'Icon',
+                    title: ru ? 'Значок' : 'Icon',
                     value: AppSettings().iconRedactionMode,
                     items: const {
-                      IconRedactionMode.none: 'No redaction',
-                      IconRedactionMode.hideIcon: 'Hide icon',
-                      IconRedactionMode.randomIcon: 'Use random icon',
+                      IconRedactionMode.none: ru ? 'Показывать как есть' : 'No redaction',
+                      IconRedactionMode.hideIcon: ru ? 'Скрывать' : 'Hide icon',
+                      IconRedactionMode.randomIcon: ru ? 'Случайный значок' : 'Use random icon',
                     },
                     onChanged: AppSettings().setIconRedactionMode,
                   ),
