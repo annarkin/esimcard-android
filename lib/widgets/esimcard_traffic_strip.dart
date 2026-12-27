@@ -129,12 +129,11 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
 
   @override
   Widget build(BuildContext context) {
-    if (EsimTrafficService.isRussian(widget.iccid)) {
-      return const SizedBox.shrink();
-    }
     return ListenableBuilder(
       listenable: _service,
-      builder: (context, _) => _content(context),
+      builder: (context, _) => _service.isShown(widget.iccid)
+          ? _content(context)
+          : const SizedBox.shrink(),
     );
   }
 
@@ -159,11 +158,21 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
         body: loading
             ? null
             : unavailable
-            ? Text(
-                _ru
-                    ? 'Остаток виден только у eSIM, купленных на esimcard.ru.'
-                    : 'Balance is shown only for eSIMs bought at esimcard.ru.',
-                style: small,
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _ru
+                        ? 'Остаток виден только у eSIM, купленных на esimcard.ru.'
+                        : 'Balance is shown only for eSIMs bought at esimcard.ru.',
+                    style: small,
+                  ),
+                  _link(
+                    theme,
+                    _ru ? 'Скрыть на этой карточке' : 'Hide on this card',
+                    _hide,
+                  ),
+                ],
               )
             : failed
             ? Text(
@@ -185,14 +194,21 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
       'expired' => _ru ? 'Срок закончился' : 'Plan has ended',
       'cancelled' => _ru ? 'eSIM отменена' : 'eSIM is cancelled',
       'active' when t.daily => _ru ? 'Осталось $rest' : '$rest left',
-      'active' => '$label: ${_volume(t.left)}',
-      _ => t.daily ? label : '$label: ${_volume(t.total)}',
+      'active' =>
+        _ru
+            ? 'Остаток: ${_volume(t.left)} из ${_volume(t.total)}'
+            : 'Left: ${_volume(t.left)} of ${_volume(t.total)}',
+      _ when t.daily => label,
+      _ => '${_ru ? 'Остаток' : 'Left'}: ${_volume(t.total)}',
     };
 
-    final Widget body;
+    // Nothing to open here: the link is in the row itself.
     if (state == 'used' || state == 'expired') {
-      body = _buy(theme);
-    } else if (state == 'cancelled') {
+      return _frame(theme, title: title, color: primary, trailing: _buy(theme));
+    }
+
+    final Widget body;
+    if (state == 'cancelled') {
       body = Text(
         _ru ? 'Напишите в поддержку.' : 'Contact support.',
         style: small,
@@ -253,28 +269,9 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!t.daily) ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _ru
-                      ? '${_volume(t.left)} из ${_volume(t.total)}'
-                      : '${_volume(t.left)} of ${_volume(t.total)}',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: low ? color : theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(rest, style: small),
-            ],
-          ),
-          if (t.total > 0)
+        if (!t.daily && t.total > 0)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
+              padding: const EdgeInsets.only(top: 2, bottom: 7),
               child: LinearProgressIndicator(
                 value: (t.left / t.total).clamp(0.0, 1.0),
                 minHeight: 6,
@@ -285,25 +282,19 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
                 ),
               ),
             ),
-        ],
         Row(
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (t.until != null)
+                    Text(_until(t, rest), style: small),
                   if (t.daily)
                     Text(
                       _ru
                           ? 'Израсходовано всего ${_volume(t.used)}'
                           : 'Used in total ${_volume(t.used)}',
-                      style: small,
-                    ),
-                  if (t.until != null)
-                    Text(
-                      _ru
-                          ? 'До ${_day(t.until!)}, ${_time(t.until!)}'
-                          : 'Until ${_day(t.until!)}, ${_time(t.until!)}',
                       style: small,
                     ),
                   if (updated != null)
@@ -320,9 +311,45 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
             _refreshButton(theme, loading),
           ],
         ),
-        if (low) _buy(theme),
+        if (low)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _buy(
+              theme,
+              padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 24, 8),
+            ),
+          ),
       ],
     );
+  }
+
+  String _until(EsimTraffic t, String rest) {
+    final at = '${_day(t.until!)}, ${_time(t.until!)}';
+    if (t.daily) return _ru ? 'До $at' : 'Until $at';
+    return _ru ? '$rest, до $at' : '$rest left, until $at';
+  }
+
+  /// Only for eSIMs bought elsewhere. Back: "Вернуть", the card menu, or the
+  /// switch in the settings.
+  void _hide() {
+    final service = _service;
+    final iccid = widget.iccid;
+    final messenger = ScaffoldMessenger.of(context);
+    service.setHidden(iccid, true);
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 6),
+          persist: false,
+          behavior: SnackBarBehavior.floating,
+          content: Text(_ru ? 'Строка скрыта' : 'The row is hidden'),
+          action: SnackBarAction(
+            label: _ru ? 'Вернуть' : 'Undo',
+            onPressed: () => service.setHidden(iccid, false),
+          ),
+        ),
+      );
   }
 
   Widget _offline(TextStyle style) => Text(
@@ -350,25 +377,40 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   );
 
   /// A small link, the same size as "Остаток трафика" (Anton, 27.12.2026).
-  Widget _buy(ThemeData theme) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    child: _plain(
-      onTap: () => launchUrl(
-        Uri.parse(EsimCardSupportBar.tariffsUrl),
-        mode: LaunchMode.externalApplication,
-      ),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 24, 8),
-        child: Text(
-          _ru ? 'Купить ещё' : 'Buy more',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: theme.colorScheme.primary,
-          ),
+  Widget _link(
+    ThemeData theme,
+    String text,
+    VoidCallback onTap, {
+    EdgeInsetsGeometry padding = const EdgeInsetsDirectional.fromSTEB(
+      0,
+      8,
+      24,
+      8,
+    ),
+  }) => _plain(
+    onTap: onTap,
+    child: Padding(
+      padding: padding,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.primary,
         ),
       ),
     ),
+  );
+
+  Widget _buy(ThemeData theme, {EdgeInsetsGeometry? padding}) => _link(
+    theme,
+    _ru ? 'Купить ещё' : 'Buy more',
+    () => launchUrl(
+      Uri.parse(EsimCardSupportBar.tariffsUrl),
+      mode: LaunchMode.externalApplication,
+    ),
+    padding:
+        padding ?? const EdgeInsetsDirectional.fromSTEB(24, 9, 16, 10),
   );
 
   /// Tappable text without any outline or pressed background.
@@ -387,8 +429,9 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     ThemeData theme, {
     required String title,
     required Color color,
-    required VoidCallback? onTap,
+    VoidCallback? onTap,
     Widget? body,
+    Widget? trailing,
     bool loading = false,
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -401,10 +444,12 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
         color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
       ),
       _plain(
-        // Taps while loading must not open the card menu behind the strip.
-        onTap: onTap ?? () {},
+        // While loading the tap must not open the card menu behind the row.
+        onTap: onTap ?? (loading ? () {} : null),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 9, 16, 10),
+          padding: trailing == null
+              ? const EdgeInsets.fromLTRB(16, 9, 16, 10)
+              : const EdgeInsets.only(left: 16),
           child: Row(
             children: [
               Expanded(
@@ -417,8 +462,10 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              if (loading)
+              if (trailing == null) const SizedBox(width: 8),
+              if (trailing != null)
+                trailing
+              else if (loading)
                 const LoadingSpinner(size: 14, strokeWidth: 2)
               else
                 Icon(

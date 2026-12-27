@@ -67,7 +67,8 @@ jobs:
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings \
             lib/services/esim_traffic_service.dart lib/widgets/esimcard_traffic_strip.dart \
-            lib/services/local_notification_service.dart
+            lib/services/local_notification_service.dart lib/pages/settings_page.dart \
+            lib/pages/settings/redaction_settings_page.dart lib/pages/profiles_screen.dart
           FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")" \
             TRAFFIC_SHOTS="$PWD/screens" \
             flutter test test/widgets/esimcard_traffic_test.dart test/version_matches_pubspec_test.dart

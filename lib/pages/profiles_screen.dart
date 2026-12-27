@@ -3347,6 +3347,13 @@ class _ProfilesScreenState extends State<ProfilesScreen>
             value: 'plugin_${e.key}',
           ),
         ),
+        if (EsimTrafficService.instance.enabled &&
+            EsimTrafficService.instance.isHidden(profile.iccid))
+          AdaptiveContextMenuItem(
+            label: esimCardRussian(context) ? 'Остаток трафика' : 'Data balance',
+            icon: Icons.data_usage_rounded,
+            value: 'traffic',
+          ),
         AdaptiveContextMenuItem(
           label: AppLocalizations.of(context)!.details,
           icon: Icons.info_outline_rounded,
@@ -3389,6 +3396,9 @@ class _ProfilesScreenState extends State<ProfilesScreen>
     );
 
     if (result == 'usage') _showDataUsageDialog(profile);
+    if (result == 'traffic') {
+      unawaited(EsimTrafficService.instance.setHidden(profile.iccid, false));
+    }
     if (result?.startsWith('plugin_') ?? false) {
       final index = int.tryParse(result!.substring(7));
       if (index != null && index < pluginActions.length) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/profiles_screen/esimcard_module_missing.dart';
 import '../../settings/app_settings.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/profile_redaction.dart';
@@ -17,7 +18,7 @@ class RedactionSettingsPage extends StatelessWidget {
       listenable: AppSettings(),
       builder: (context, _) {
         return StyledHeaderScaffold(
-          title: 'Redaction',
+          title: esimCardRussian(context) ? 'Скрытие данных' : 'Redaction',
           subtitle: 'Control what the app reveals on screen',
           body: ListView(
             padding: const EdgeInsets.all(20),

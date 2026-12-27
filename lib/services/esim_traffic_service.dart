@@ -92,6 +92,8 @@ class EsimTrafficService extends ChangeNotifier {
   static const Duration refreshEvery = Duration(hours: 1);
   static const Duration retryEvery = Duration(minutes: 5);
   static const String _prefsKey = 'esimcard_traffic';
+  static const String _enabledKey = 'esimcard_traffic_enabled';
+  static const String _hiddenKey = 'esimcard_traffic_hidden';
 
   final Logger _log = Logger('EsimTrafficService');
   final http.Client _client;
@@ -101,8 +103,22 @@ class EsimTrafficService extends ChangeNotifier {
   final Set<String> _loading = {};
   final Set<String> _failed = {};
   final Map<String, DateTime> _lastTry = {};
+  final Set<String> _hidden = {};
+  final Set<String> _refreshNow = {};
+  bool _enabled = true;
+  bool _ready = false;
   String? _unavailable;
   Future<void>? _restoring;
+
+  /// Settings > Appearance > "Остаток трафика".
+  bool get enabled => _enabled;
+
+  /// The row was hidden on this card only.
+  bool isHidden(String iccid) => _hidden.contains(_clean(iccid));
+
+  /// Whether the card has the row at all.
+  bool isShown(String iccid) =>
+      _ready && _enabled && !isRussian(iccid) && !isHidden(iccid);
 
   EsimTraffic? traffic(String iccid) => _saved[_clean(iccid)];
   bool isLoading(String iccid) => _loading.contains(_clean(iccid));
@@ -120,18 +136,20 @@ class EsimTrafficService extends ChangeNotifier {
   Future<void> _restore() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey);
-      if (raw == null) return;
+      _enabled = prefs.getBool(_enabledKey) ?? true;
+      _hidden.addAll(prefs.getStringList(_hiddenKey) ?? const []);
+      final raw = prefs.getString(_prefsKey) ?? '{}';
       (jsonDecode(raw) as Map<String, dynamic>).forEach((iccid, value) {
         _saved.putIfAbsent(
           iccid,
           () => EsimTraffic.fromJson(value as Map<String, dynamic>),
         );
       });
-      notifyListeners();
     } catch (e) {
       _log.warning('Could not read saved balances: ${e.runtimeType}');
     }
+    _ready = true;
+    notifyListeners();
   }
 
   Future<void> _store() async {
@@ -143,6 +161,46 @@ class EsimTrafficService extends ChangeNotifier {
       );
     } catch (e) {
       _log.warning('Could not save balances: ${e.runtimeType}');
+    }
+  }
+
+  /// Off: no rows, no requests, no reminders. On again: hidden rows are back.
+  Future<void> setEnabled(bool value) async {
+    await restore();
+    if (_enabled == value) return;
+    _enabled = value;
+    _unavailable = null;
+    if (value) {
+      _hidden.clear();
+      // Reminders were cancelled, the next refresh sets them again.
+      _refreshNow.addAll(_saved.keys);
+    }
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_enabledKey, value);
+      await prefs.setStringList(_hiddenKey, _hidden.toList());
+    } catch (e) {
+      _log.warning('Could not save the balance setting: ${e.runtimeType}');
+    }
+    if (!value) {
+      for (final key in _saved.keys.toList()) {
+        await _reminders.cancelEsimCardReminder(reminderId(key));
+      }
+    }
+  }
+
+  Future<void> setHidden(String iccid, bool value) async {
+    await restore();
+    final key = _clean(iccid);
+    if (!(value ? _hidden.add(key) : _hidden.remove(key))) return;
+    if (_unavailable == key) _unavailable = null;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_hiddenKey, _hidden.toList());
+    } catch (e) {
+      _log.warning('Could not save hidden rows: ${e.runtimeType}');
     }
   }
 
@@ -159,12 +217,16 @@ class EsimTrafficService extends ChangeNotifier {
     TrafficReminder? Function(EsimTraffic)? reminder,
   }) async {
     await restore();
+    if (!isShown(iccid)) return;
     final key = _clean(iccid);
     final saved = _saved[key];
     if (saved == null) return;
     final now = DateTime.now();
     if (saved.stateAt(now) == 'expired' || saved.state == 'cancelled') return;
-    if (now.difference(saved.fetchedAt) < refreshEvery) return;
+    if (now.difference(saved.fetchedAt) < refreshEvery &&
+        !_refreshNow.contains(key)) {
+      return;
+    }
     final tried = _lastTry[key];
     if (tried != null && now.difference(tried) < retryEvery) return;
     await load(iccid, reminder: reminder);
@@ -199,6 +261,7 @@ class EsimTrafficService extends ChangeNotifier {
       if (json['ok'] == true) {
         final fresh = EsimTraffic.fromJson(json);
         _saved[key] = fresh;
+        _refreshNow.remove(key);
         await _store();
         // Show the balance first: the reminder may ask for a permission.
         _loading.remove(key);
@@ -234,7 +297,7 @@ class EsimTrafficService extends ChangeNotifier {
     EsimTraffic t,
     TrafficReminder? Function(EsimTraffic)? reminder,
   ) async {
-    if (reminder == null) return;
+    if (reminder == null || !_enabled) return;
     final id = reminderId(key);
     final at = t.until?.subtract(const Duration(days: 1));
     final text = t.stateAt(DateTime.now()) == 'active' ? reminder(t) : null;
@@ -256,6 +319,7 @@ class EsimTrafficService extends ChangeNotifier {
     final key = _clean(iccid);
     if (_unavailable == key) _unavailable = null;
     _failed.remove(key);
+    await setHidden(iccid, false);
     if (_saved.remove(key) == null) return;
     await _store();
     await _reminders.cancelEsimCardReminder(reminderId(key));

@@ -166,18 +166,18 @@ void main() {
     await tester.tap(find.text('Остаток трафика'));
     await tester.pumpAndSettle();
     expect(asked.single, '{"iccid":"$_iccid"}');
-    expect(find.text('4,4 ГБ из 5 ГБ'), findsOneWidget);
-    expect(find.text('28 дней'), findsOneWidget);
+    // The number is shown once, in the row itself.
+    expect(find.textContaining('4,4 ГБ'), findsOneWidget);
+    expect(find.textContaining('28 дней, до '), findsOneWidget);
     expect(find.text('Купить ещё'), findsNothing);
     // Fold and unfold with the same row; the number stays visible.
-    await tester.tap(find.text('Остаток трафика: 4,4 ГБ'));
+    await tester.tap(find.text('Остаток: 4,4 ГБ из 5 ГБ'));
     await tester.pumpAndSettle();
-    expect(find.text('4,4 ГБ из 5 ГБ'), findsNothing);
-    expect(find.text('Остаток трафика: 4,4 ГБ'), findsOneWidget);
+    expect(find.textContaining('28 дней'), findsNothing);
     await save(tester, '2-active-folded');
-    await tester.tap(find.text('Остаток трафика: 4,4 ГБ'));
+    await tester.tap(find.text('Остаток: 4,4 ГБ из 5 ГБ'));
     await tester.pumpAndSettle();
-    expect(find.text('4,4 ГБ из 5 ГБ'), findsOneWidget);
+    expect(find.textContaining('28 дней'), findsOneWidget);
     expect(asked, hasLength(1));
     final r = reminders.scheduled.values.single;
     expect(r.$1.difference(DateTime.now()).inDays, 27);
@@ -192,7 +192,7 @@ void main() {
     await show(tester);
     await tester.tap(find.text('Остаток трафика'));
     await tester.pumpAndSettle();
-    expect(find.text('336 МБ из 5 ГБ'), findsOneWidget);
+    expect(find.text('Остаток: 336 МБ из 5 ГБ'), findsOneWidget);
     expect(find.text('Купить ещё'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
     await save(tester, '3-low');
@@ -241,7 +241,7 @@ void main() {
     await EsimTrafficService.instance.load(_iccid);
     EsimTrafficService.instance = service();
     await show(tester);
-    expect(find.text('Остаток трафика: 336 МБ'), findsOneWidget);
+    expect(find.text('Остаток: 336 МБ из 5 ГБ'), findsOneWidget);
     expect(find.text('Купить ещё'), findsNothing);
     await save(tester, '3-low-folded');
   });
@@ -276,11 +276,11 @@ void main() {
     reply = () => _answer('active', left: 4 * _gb);
     await tester.tap(find.text('Остаток трафика'));
     await tester.pumpAndSettle();
-    expect(find.text('4 ГБ из 5 ГБ'), findsOneWidget);
+    expect(find.text('Остаток: 4 ГБ из 5 ГБ'), findsOneWidget);
     online = false;
     await tester.tap(find.byIcon(Icons.refresh_rounded));
     await tester.pumpAndSettle();
-    expect(find.text('4 ГБ из 5 ГБ'), findsOneWidget);
+    expect(find.text('Остаток: 4 ГБ из 5 ГБ'), findsOneWidget);
     expect(find.textContaining('Нет связи'), findsOneWidget);
     await save(tester, '9-offline-later');
   });
@@ -319,6 +319,56 @@ void main() {
     expect(reminders.cancelled, isNotEmpty);
     await service().refreshIfStale(_iccid);
     expect(asked, hasLength(2));
+  });
+
+  testWidgets('hide on a foreign card and bring it back', (tester) async {
+    phone(tester);
+    reply = () => {'ok': false, 'error': 'unknown'};
+    await show(tester);
+    await tester.tap(find.text('Остаток трафика'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Скрыть на этой карточке'));
+    await tester.pumpAndSettle();
+    expect(find.text('Остаток трафика'), findsNothing);
+    expect(find.text('Строка скрыта'), findsOneWidget);
+    await save(tester, '11-hidden');
+    await tester.tap(find.text('Вернуть'));
+    await tester.pumpAndSettle();
+    expect(find.text('Остаток трафика'), findsOneWidget);
+
+    // Hidden after a restart too; the switch off and on brings it back.
+    await EsimTrafficService.instance.setHidden(_iccid, true);
+    final restarted = service();
+    await restarted.restore();
+    expect(restarted.isShown(_iccid), isFalse);
+    await restarted.setEnabled(false);
+    await restarted.setEnabled(true);
+    expect(restarted.isShown(_iccid), isTrue);
+  });
+
+  testWidgets('no hide link on our eSIMs', (tester) async {
+    phone(tester);
+    reply = () => _answer('active', left: 4 * _gb);
+    await show(tester);
+    await tester.tap(find.text('Остаток трафика'));
+    await tester.pumpAndSettle();
+    expect(find.text('Скрыть на этой карточке'), findsNothing);
+  });
+
+  test('switched off: no requests, reminder cancelled, saved', () async {
+    reply = () => _answer('active', left: 4 * _gb);
+    await EsimTrafficService.instance.load(_iccid);
+    await EsimTrafficService.instance.setEnabled(false);
+    expect(reminders.cancelled, contains(EsimTrafficService.reminderId(_iccid)));
+    final restarted = service();
+    await restarted.refreshIfStale(_iccid);
+    expect(restarted.enabled, isFalse);
+    expect(asked, hasLength(1));
+    // On again: refreshed at once, so that the reminder is set again.
+    await restarted.setEnabled(true);
+    await restarted.refreshIfStale(_iccid);
+    expect(asked, hasLength(2));
+    expect(restarted.traffic(_iccid)!.left, 4 * _gb);
   });
 
   testWidgets('no button for Russian operators', (tester) async {
