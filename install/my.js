@@ -45,6 +45,7 @@
     '#ecmy ol{margin:0;padding:0 0 0 22px;color:#0f2433;font-size:16px}#ecmy li{margin:0 0 8px}',
     '#ecmy .code{word-break:break-all;color:#0f2433;font-weight:600}',
     '#ecmy details.box{padding:10px 20px}#ecmy details.box ol{padding-top:4px}#ecmy .nets{font-size:15px;color:#567080}#ecmy .box a:not(.btn){color:#007cc2;font-weight:600}',
+    '#ecmy .id.in-box{padding:0!important}',
     '#ecmy .id{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px}#ecmy .id p{margin:0;font-size:14px}#ecmy .id .code{font-size:13.5px;letter-spacing:-.1px}#ecmy .id .btn{width:auto;min-height:44px;font-size:14px;padding:8px 10px;flex:none}',
     '#ecmy .foot{text-align:center;font-size:14px;margin:20px 0 0}#ecmy .foot a{color:#007cc2;font-weight:600}'
   ].join('\n');
@@ -70,6 +71,10 @@
   }
   function iccid(d) {
     return d.iccid ? '<div class="box id"><p>ICCID<br><span class="code ym-hide-content">' + esc(d.iccid) + '</span></p><button class="btn sec" type="button" data-do="copy" data-key="iccid" data-text="Скопировать">Скопировать</button></div>' : '';
+  }
+  // APN виден сразу, ещё до установки (Антон, 28.12.2026)
+  function apnBox(d) {
+    return d.apn && /^(new|installed|active)$/.test(d.state) ? '<div class="box"><div class="id in-box"><p>APN<br><span class="code">' + esc(d.apn) + '</span></p><button class="btn sec" type="button" data-do="copy" data-key="apn" data-text="Скопировать">Скопировать</button></div><p class="sm">Понадобится, если в поездке не заработает интернет.</p></div>' : '';
   }
   function plural(n, a, b, c) { var d = n % 10, h = n % 100; return n + ' ' + (d === 1 && h !== 11 ? a : d > 1 && d < 5 && (h < 12 || h > 14) ? b : c); }
   function rest(s) {
@@ -120,7 +125,7 @@
     else if (d.state === 'used') b = viewEnd('Трафик закончился', 'Израсходован весь объём: ' + vol(d.total) + '. Чтобы остаться на связи, купите новую eSIM.');
     else if (d.state === 'expired') b = viewEnd('Срок закончился', 'Тариф действовал до ' + (d.until ? date(d.until) : 'окончания срока') + '. Для новой поездки купите новую eSIM.');
     else b = '<div class="box"><h2>' + (d.state === 'deleted' ? 'eSIM удалена с телефона' : 'eSIM отменена') + '</h2><p>Напишите в поддержку, поможем разобраться.</p></div>' + help;
-    return ['Ваша eSIM', d.title, b + iccid(d)];
+    return ['Ваша eSIM', d.title, b + apnBox(d) + iccid(d)];
   }
 
   function draw(html) {
