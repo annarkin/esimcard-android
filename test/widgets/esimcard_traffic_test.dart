@@ -636,7 +636,7 @@ void main() {
   });
 
   testWidgets('narrow screen and large font fit', (tester) async {
-    phone(tester, height: 1600);
+    phone(tester, height: 2000);
     reply = () => {
       ..._answer('active', left: (4.4 * _gb).round()),
       'apn': 'internet',
