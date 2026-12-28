@@ -405,7 +405,7 @@ void main() {
     expect(EsimTrafficService.instance.isUnavailable('12345'), isTrue);
   });
 
-  const helpTitle = 'Нет интернета?';
+  const helpTitle = 'Помощь';
   const apnNote =
       'Для eSIM с esimcard.ru он указан на странице вашей eSIM, ссылка в письме.';
 
@@ -425,6 +425,7 @@ void main() {
     await tester.tap(find.text(helpTitle));
     await tester.pumpAndSettle();
     expect(find.text(apnNote), findsOneWidget);
+    expect(find.text('Нет интернета?'), findsOneWidget);
     expect(find.text('Подробная инструкция'), findsOneWidget);
     expect(asked, isEmpty);
     await save(tester, '21-help-open-before-tap');
@@ -585,17 +586,53 @@ void main() {
   testWidgets('a longer balance is still in one row', (tester) async {
     phone(tester);
     reply = () => {
-      ..._answer('active', left: (4.4 * _gb).round()),
-      'total': 10 * _gb,
+      ..._answer('active', left: (30.4 * _gb).round()),
+      'total': 35 * _gb,
       'apn': 'internet',
     };
     await EsimTrafficService.instance.load(_iccid);
     await show(tester, enabled: true);
     expect(
       tester.getCenter(find.text(helpTitle)).dy,
-      tester.getCenter(find.text('Остаток: 4,4 ГБ из 10 ГБ')).dy,
+      tester.getCenter(find.text('Остаток: 30,4 ГБ из 35 ГБ')).dy,
     );
     await save(tester, '27-help-longer');
+  });
+
+  testWidgets('hide the help on one card and bring it back', (tester) async {
+    phone(tester, height: 1100);
+    reply = () => {
+      ..._answer('active', left: (4.4 * _gb).round()),
+      'apn': 'internet',
+    };
+    await EsimTrafficService.instance.load(_iccid);
+    await show(tester, enabled: true);
+    await tester.tap(find.text(helpTitle));
+    await tester.pumpAndSettle();
+    await save(tester, '28-help-with-hide');
+    await tester.tap(find.text('Скрыть на этой карточке'));
+    await tester.pumpAndSettle();
+    expect(find.text(helpTitle), findsNothing);
+    expect(find.text('Нет интернета?'), findsNothing);
+    expect(find.text('Помощь скрыта'), findsOneWidget);
+    // The balance is not touched.
+    expect(find.text('Остаток: 4,4 ГБ из 5 ГБ'), findsOneWidget);
+    await save(tester, '29-help-hidden');
+    await tester.tap(find.text('Вернуть'));
+    await tester.pumpAndSettle();
+    expect(find.text(helpTitle), findsOneWidget);
+    expect(find.text('Нет интернета?'), findsNothing);
+
+    // Hidden after a restart too, and only on this card.
+    await EsimTrafficService.instance.setHelpHidden(_iccid, true);
+    final restarted = service();
+    await restarted.restore();
+    expect(restarted.isHelpHidden(_iccid), isTrue);
+    expect(restarted.isHelpHidden('8900000000000000001'), isFalse);
+    expect(restarted.isShown(_iccid), isTrue);
+    // Deleted from the module: installed again, it has the help again.
+    await restarted.forget(_iccid);
+    expect(restarted.isHelpHidden(_iccid), isFalse);
   });
 
   testWidgets('narrow screen and large font fit', (tester) async {

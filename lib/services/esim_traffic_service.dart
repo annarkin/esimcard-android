@@ -100,6 +100,7 @@ class EsimTrafficService extends ChangeNotifier {
   static const String _prefsKey = 'esimcard_traffic';
   static const String _enabledKey = 'esimcard_traffic_enabled';
   static const String _hiddenKey = 'esimcard_traffic_hidden';
+  static const String _helpHiddenKey = 'esimcard_help_hidden';
 
   final Logger _log = Logger('EsimTrafficService');
   final http.Client _client;
@@ -110,6 +111,7 @@ class EsimTrafficService extends ChangeNotifier {
   final Set<String> _failed = {};
   final Map<String, DateTime> _lastTry = {};
   final Set<String> _hidden = {};
+  final Set<String> _helpHidden = {};
   final Set<String> _refreshNow = {};
 
   /// Found to be bought elsewhere: hidden when the app is opened again.
@@ -136,6 +138,9 @@ class EsimTrafficService extends ChangeNotifier {
   /// The row was hidden on this card only.
   bool isHidden(String iccid) => _hidden.contains(_clean(iccid));
 
+  /// "Помощь" was hidden on this card only.
+  bool isHelpHidden(String iccid) => _helpHidden.contains(_clean(iccid));
+
   /// Whether the card has the row at all.
   bool isShown(String iccid) =>
       _ready && _enabled && !isRussian(iccid) && !isHidden(iccid);
@@ -158,6 +163,7 @@ class EsimTrafficService extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       _enabled = prefs.getBool(_enabledKey) ?? true;
       _hidden.addAll(prefs.getStringList(_hiddenKey) ?? const []);
+      _helpHidden.addAll(prefs.getStringList(_helpHiddenKey) ?? const []);
       final raw = prefs.getString(_prefsKey) ?? '{}';
       (jsonDecode(raw) as Map<String, dynamic>).forEach((iccid, value) {
         _saved.putIfAbsent(
@@ -222,6 +228,19 @@ class EsimTrafficService extends ChangeNotifier {
     if (_unavailable == key) _unavailable = null;
     notifyListeners();
     await _storeHidden();
+  }
+
+  Future<void> setHelpHidden(String iccid, bool value) async {
+    await restore();
+    final key = _clean(iccid);
+    if (!(value ? _helpHidden.add(key) : _helpHidden.remove(key))) return;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_helpHiddenKey, _helpHidden.toList());
+    } catch (e) {
+      _log.warning('Could not save hidden help: ${e.runtimeType}');
+    }
   }
 
   List<String> get _hiddenToSave => {..._hidden, ..._hideLater}.toList();
@@ -369,6 +388,7 @@ class EsimTrafficService extends ChangeNotifier {
     if (_unavailable == key) _unavailable = null;
     _failed.remove(key);
     await setHidden(iccid, false);
+    await setHelpHidden(iccid, false);
     if (_saved.remove(key) == null) return;
     await _store();
     await _reminders.cancelEsimCardReminder(reminderId(key));

@@ -9,8 +9,8 @@ import 'common/loading_spinner.dart';
 import 'profiles_screen/esimcard_module_missing.dart';
 
 /// EsimCard: bottom strip of an eSIM card with the data balance and, on the
-/// enabled eSIM, the "Нет интернета?" steps.
-/// Texts agreed with Anton (27.12.2026, 28.12.2026).
+/// enabled eSIM, "Помощь" with the "Нет интернета?" steps.
+/// Texts agreed with Anton (27.12.2026 - 29.12.2026).
 class EsimCardTrafficStrip extends StatefulWidget {
   final String iccid;
   final String name;
@@ -159,6 +159,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   bool get _canHelp {
     if (!widget.enabled ||
         !_service.ready ||
+        _service.isHelpHidden(widget.iccid) ||
         EsimTrafficService.isRussian(widget.iccid)) {
       return false;
     }
@@ -192,7 +193,8 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     );
   }
 
-  String get _helpTitle => _ru ? 'Нет интернета?' : 'No internet?';
+  /// Not "Нет интернета?": in the row it would look like an error.
+  String get _helpTitle => _ru ? 'Помощь' : 'Help';
 
   Widget _helpBody(ThemeData theme) {
     final scheme = theme.colorScheme;
@@ -259,6 +261,13 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            _ru ? 'Нет интернета?' : 'No internet?',
+            style: small.merge(strong),
+          ),
+        ),
         step(
           1,
           _ru
@@ -304,16 +313,25 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
                 Uri.parse(EsimCardTrafficStrip.guideUrl),
                 mode: LaunchMode.externalApplication,
               ),
-              padding: const EdgeInsetsDirectional.fromSTEB(0, 5, 8, 11),
+              padding: const EdgeInsetsDirectional.fromSTEB(0, 5, 8, 6),
             ),
             Padding(
-              padding: const EdgeInsets.only(top: 5, bottom: 11),
+              padding: const EdgeInsets.only(top: 5, bottom: 6),
               child: Text(
                 _ru ? 'нужен Wi\u2011Fi' : 'needs Wi\u2011Fi',
                 style: small,
               ),
             ),
           ],
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _link(
+            theme,
+            _ru ? 'Скрыть на этой карточке' : 'Hide on this card',
+            _hideHelp,
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 5, 24, 11),
+          ),
         ),
       ],
     );
@@ -573,19 +591,37 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   void _hide() {
     final service = _service;
     final iccid = widget.iccid;
-    final messenger = ScaffoldMessenger.of(context);
+    _undoBar(
+      _ru ? 'Строка скрыта' : 'The row is hidden',
+      () => service.setHidden(iccid, false),
+    );
     service.setHidden(iccid, true);
-    messenger
+  }
+
+  /// Back: "Вернуть" or the card menu. A new eSIM has its own help.
+  void _hideHelp() {
+    final service = _service;
+    final iccid = widget.iccid;
+    _undoBar(
+      _ru ? 'Помощь скрыта' : 'Help is hidden',
+      () => service.setHelpHidden(iccid, false),
+    );
+    _help = false;
+    service.setHelpHidden(iccid, true);
+  }
+
+  void _undoBar(String text, VoidCallback undo) {
+    ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 6),
           persist: false,
           behavior: SnackBarBehavior.floating,
-          content: Text(_ru ? 'Строка скрыта' : 'The row is hidden'),
+          content: Text(text),
           action: SnackBarAction(
             label: _ru ? 'Вернуть' : 'Undo',
-            onPressed: () => service.setHidden(iccid, false),
+            onPressed: undo,
           ),
         ),
       );
