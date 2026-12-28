@@ -696,23 +696,32 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
           color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
         ),
         if (withHelp)
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              _half(
-                title,
-                color,
-                open: body != null && !help,
-                loading: loading,
-                onTap: onTap ?? (loading ? () {} : null),
+          // A tap between the titles must not open the card menu behind the row.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
+                children: [
+                  _half(
+                    title,
+                    color,
+                    open: body != null && !help,
+                    loading: loading,
+                    onTap: onTap ?? (loading ? () {} : null),
+                  ),
+                  _half(
+                    _helpTitle,
+                    theme.colorScheme.primary,
+                    open: help,
+                    onTap: _toggleHelp,
+                  ),
+                ],
               ),
-              _half(
-                _helpTitle,
-                theme.colorScheme.primary,
-                open: help,
-                onTap: _toggleHelp,
-              ),
-            ],
+            ),
           )
         else
           _plain(
@@ -776,7 +785,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   }) => _plain(
     onTap: onTap,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -790,7 +799,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
               ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           if (loading)
             const LoadingSpinner(size: 14, strokeWidth: 2)
           else

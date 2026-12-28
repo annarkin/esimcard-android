@@ -582,6 +582,22 @@ void main() {
     expect(find.text(helpTitle), findsOneWidget);
   });
 
+  testWidgets('a longer balance is still in one row', (tester) async {
+    phone(tester);
+    reply = () => {
+      ..._answer('active', left: (4.4 * _gb).round()),
+      'total': 10 * _gb,
+      'apn': 'internet',
+    };
+    await EsimTrafficService.instance.load(_iccid);
+    await show(tester, enabled: true);
+    expect(
+      tester.getCenter(find.text(helpTitle)).dy,
+      tester.getCenter(find.text('Остаток: 4,4 ГБ из 10 ГБ')).dy,
+    );
+    await save(tester, '27-help-longer');
+  });
+
   testWidgets('narrow screen and large font fit', (tester) async {
     phone(tester, height: 1600);
     reply = () => {
