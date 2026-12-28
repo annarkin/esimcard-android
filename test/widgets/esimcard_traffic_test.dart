@@ -78,7 +78,12 @@ void main() {
     EsimTrafficService.instance = service();
   });
 
-  Future<void> show(WidgetTester tester, {double scale = 1, String? shot}) async {
+  Future<void> show(
+    WidgetTester tester, {
+    double scale = 1,
+    bool enabled = false,
+    double width = 328,
+  }) async {
     await tester.pumpWidget(
       RepaintBoundary(
         child: MaterialApp(
@@ -95,12 +100,16 @@ void main() {
           ),
           home: MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: const Scaffold(
+            child: Scaffold(
               body: Align(
                 alignment: Alignment.topCenter,
                 child: SizedBox(
-                  width: 328,
-                  child: EsimCardTrafficStrip(iccid: _iccid, name: 'Таиланд'),
+                  width: width,
+                  child: EsimCardTrafficStrip(
+                    iccid: _iccid,
+                    name: 'Таиланд',
+                    enabled: enabled,
+                  ),
                 ),
               ),
             ),
@@ -145,8 +154,8 @@ void main() {
     await font('MaterialIcons', ['MaterialIcons-Regular.otf']);
   });
 
-  void phone(WidgetTester tester) {
-    tester.view.physicalSize = const Size(720, 560);
+  void phone(WidgetTester tester, {double height = 560}) {
+    tester.view.physicalSize = Size(720, height);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
   }
@@ -296,7 +305,10 @@ void main() {
   });
 
   test('remembered, refreshed not more than once an hour, forgotten', () async {
-    reply = () => _answer('active', left: 4 * _gb);
+    reply = () => {
+      ..._answer('active', left: 4 * _gb),
+      'apn': '',
+    };
     await EsimTrafficService.instance.load(_iccid);
     final restarted = service();
     await restarted.refreshIfStale(_iccid);
@@ -391,5 +403,208 @@ void main() {
     await EsimTrafficService.instance.load('12345');
     expect(asked, isEmpty);
     expect(EsimTrafficService.instance.isUnavailable('12345'), isTrue);
+  });
+
+  const helpTitle = 'Нет интернета?';
+  const apnNote =
+      'Для eSIM с esimcard.ru он указан на странице вашей eSIM, ссылка в письме.';
+
+  testWidgets('steps only on the enabled eSIM', (tester) async {
+    phone(tester, height: 1000);
+    await show(tester);
+    expect(find.text(helpTitle), findsNothing);
+    await show(tester, enabled: true);
+    expect(find.text('Остаток трафика'), findsOneWidget);
+    expect(find.text(helpTitle), findsOneWidget);
+    // Both in one row on a usual phone.
+    expect(
+      tester.getCenter(find.text(helpTitle)).dy,
+      tester.getCenter(find.text('Остаток трафика')).dy,
+    );
+    await save(tester, '20-help-folded-before-tap');
+    await tester.tap(find.text(helpTitle));
+    await tester.pumpAndSettle();
+    expect(find.text(apnNote), findsOneWidget);
+    expect(find.text('Подробная инструкция'), findsOneWidget);
+    expect(asked, isEmpty);
+    await save(tester, '21-help-open-before-tap');
+  });
+
+  testWidgets('our eSIM: APN in the box, one part open at a time', (
+    tester,
+  ) async {
+    phone(tester, height: 1000);
+    reply = () => {
+      ..._answer('active', left: (4.4 * _gb).round()),
+      'apn': 'internet',
+    };
+    await show(tester, enabled: true);
+    await tester.tap(find.text('Остаток трафика'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('28 дней'), findsOneWidget);
+    await save(tester, '22-help-balance-open');
+    await tester.tap(find.text(helpTitle));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('28 дней'), findsNothing);
+    expect(find.text('internet'), findsOneWidget);
+    expect(find.text(apnNote), findsNothing);
+    expect(
+      tester.getCenter(find.text(helpTitle)).dy,
+      tester.getCenter(find.text('Остаток: 4,4 ГБ из 5 ГБ')).dy,
+    );
+    await save(tester, '23-help-ours');
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await tester.tap(find.text('internet'));
+    await tester.pumpAndSettle();
+    expect(copied, 'internet');
+    expect(find.text('APN скопирован'), findsOneWidget);
+
+    await tester.tap(find.text('Остаток: 4,4 ГБ из 5 ГБ'));
+    await tester.pumpAndSettle();
+    expect(find.text('internet'), findsNothing);
+    expect(find.textContaining('28 дней'), findsOneWidget);
+
+    // Kept for the time without internet.
+    online = false;
+    EsimTrafficService.instance = service();
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, enabled: true);
+    await tester.tap(find.text(helpTitle));
+    await tester.pumpAndSettle();
+    expect(find.text('internet'), findsOneWidget);
+  });
+
+  testWidgets('foreign eSIM: the balance button goes after one tap', (
+    tester,
+  ) async {
+    phone(tester, height: 1000);
+    reply = () => {'ok': false, 'error': 'unknown'};
+    await show(tester, enabled: true);
+    await tester.tap(find.text('Остаток трафика'));
+    await tester.pumpAndSettle();
+    expect(find.text('Только для eSIM с esimcard.ru'), findsOneWidget);
+    await save(tester, '24-help-foreign-tapped');
+    await tester.tap(find.text(helpTitle));
+    await tester.pumpAndSettle();
+    expect(find.text('Остаток трафика'), findsOneWidget);
+    expect(find.text(apnNote), findsNothing);
+
+    // The notification shade is not "the app was opened again".
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Остаток трафика'), findsOneWidget);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Остаток трафика'), findsNothing);
+    expect(find.text(helpTitle), findsOneWidget);
+    await save(tester, '25-help-foreign-later');
+
+    // The same after a restart; the card menu brings it back.
+    final restarted = service();
+    await restarted.restore();
+    expect(restarted.isShown(_iccid), isFalse);
+    expect(restarted.isHidden(_iccid), isTrue);
+    await restarted.setHidden(_iccid, false);
+    expect(restarted.isShown(_iccid), isTrue);
+  });
+
+  testWidgets('no internet at the first tap does not hide the button', (
+    tester,
+  ) async {
+    phone(tester, height: 1000);
+    online = false;
+    await show(tester, enabled: true);
+    await tester.tap(find.text('Остаток трафика'));
+    await tester.pumpAndSettle();
+    final restarted = service();
+    await restarted.restore();
+    expect(restarted.isShown(_iccid), isTrue);
+  });
+
+  testWidgets('no steps when the data or the plan has ended', (tester) async {
+    phone(tester);
+    for (final state in ['used', 'expired', 'cancelled']) {
+      SharedPreferences.setMockInitialValues({});
+      EsimTrafficService.instance = service();
+      reply = () => _answer(state, left: 0);
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, enabled: true);
+      await tester.tap(find.text('Остаток трафика'));
+      await tester.pumpAndSettle();
+      expect(find.text(helpTitle), findsNothing);
+    }
+  });
+
+  testWidgets('no steps on a Russian SIM', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: EsimCardTrafficStrip(
+            iccid: '8970120000000000001',
+            name: 'Т2',
+            enabled: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(Text), findsNothing);
+  });
+
+  testWidgets('the balance setting does not switch the steps off', (
+    tester,
+  ) async {
+    phone(tester, height: 1000);
+    await EsimTrafficService.instance.setEnabled(false);
+    await show(tester, enabled: true);
+    expect(find.text('Остаток трафика'), findsNothing);
+    expect(find.text(helpTitle), findsOneWidget);
+  });
+
+  testWidgets('narrow screen and large font fit', (tester) async {
+    phone(tester, height: 1600);
+    reply = () => {
+      ..._answer('active', left: (4.4 * _gb).round()),
+      'apn': 'internet',
+    };
+    await EsimTrafficService.instance.load(_iccid);
+    await show(tester, enabled: true, scale: 1.6, width: 288);
+    await tester.tap(find.text(helpTitle));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await save(tester, '26-help-large-font');
+  });
+
+  test('balance saved by 6090 is asked again to get the APN', () async {
+    reply = () => _answer('active', left: 4 * _gb);
+    await EsimTrafficService.instance.load(_iccid);
+    reply = () => {..._answer('active', left: 4 * _gb), 'apn': 'internet'};
+    final updated = service();
+    await updated.refreshIfStale(_iccid);
+    expect(updated.traffic(_iccid)!.apn, 'internet');
+    expect(asked, hasLength(2));
+    await updated.refreshIfStale(_iccid);
+    expect(asked, hasLength(2));
   });
 }

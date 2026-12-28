@@ -20,6 +20,9 @@ class EsimTraffic {
   final DateTime? updated;
   final DateTime fetchedAt;
 
+  /// Null in answers saved before 6091: not asked yet. Empty: not known.
+  final String? apn;
+
   const EsimTraffic({
     required this.state,
     required this.daily,
@@ -30,6 +33,7 @@ class EsimTraffic {
     this.until,
     this.before,
     this.updated,
+    this.apn,
   });
 
   factory EsimTraffic.fromJson(Map<String, dynamic> j) {
@@ -45,6 +49,7 @@ class EsimTraffic {
       before: d('before'),
       updated: d('updated'),
       fetchedAt: d('fetchedAt') ?? DateTime.now(),
+      apn: j['apn'] as String?,
     );
   }
 
@@ -58,6 +63,7 @@ class EsimTraffic {
     'before': before?.toUtc().toIso8601String(),
     'updated': updated?.toUtc().toIso8601String(),
     'fetchedAt': fetchedAt.toUtc().toIso8601String(),
+    if (apn != null) 'apn': apn,
   };
 
   /// The saved answer can be old: the plan may have ended since then.
@@ -105,6 +111,9 @@ class EsimTrafficService extends ChangeNotifier {
   final Map<String, DateTime> _lastTry = {};
   final Set<String> _hidden = {};
   final Set<String> _refreshNow = {};
+
+  /// Found to be bought elsewhere: hidden when the app is opened again.
+  final Set<String> _hideLater = {};
   bool _enabled = true;
   bool _ready = false;
   String? _unavailable;
@@ -112,6 +121,17 @@ class EsimTrafficService extends ChangeNotifier {
 
   /// Settings > Appearance > "Остаток трафика".
   bool get enabled => _enabled;
+
+  /// The saved data is read, so the rows can be drawn.
+  bool get ready => _ready;
+
+  /// The server does not know this eSIM: it was not bought at esimcard.ru.
+  bool isForeign(String iccid) {
+    final key = _clean(iccid);
+    return _hidden.contains(key) ||
+        _hideLater.contains(key) ||
+        _unavailable == key;
+  }
 
   /// The row was hidden on this card only.
   bool isHidden(String iccid) => _hidden.contains(_clean(iccid));
@@ -144,6 +164,8 @@ class EsimTrafficService extends ChangeNotifier {
           iccid,
           () => EsimTraffic.fromJson(value as Map<String, dynamic>),
         );
+        // Saved by an older version: get the APN before it is needed.
+        if (_saved[iccid]!.apn == null) _refreshNow.add(iccid);
       });
     } catch (e) {
       _log.warning('Could not read saved balances: ${e.runtimeType}');
@@ -172,6 +194,7 @@ class EsimTrafficService extends ChangeNotifier {
     _unavailable = null;
     if (value) {
       _hidden.clear();
+      _hideLater.clear();
       // Reminders were cancelled, the next refresh sets them again.
       _refreshNow.addAll(_saved.keys);
     }
@@ -179,7 +202,7 @@ class EsimTrafficService extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_enabledKey, value);
-      await prefs.setStringList(_hiddenKey, _hidden.toList());
+      await prefs.setStringList(_hiddenKey, _hiddenToSave);
     } catch (e) {
       _log.warning('Could not save the balance setting: ${e.runtimeType}');
     }
@@ -193,15 +216,41 @@ class EsimTrafficService extends ChangeNotifier {
   Future<void> setHidden(String iccid, bool value) async {
     await restore();
     final key = _clean(iccid);
-    if (!(value ? _hidden.add(key) : _hidden.remove(key))) return;
+    final wasLater = _hideLater.remove(key);
+    final changed = value ? _hidden.add(key) : _hidden.remove(key);
+    if (!changed && !wasLater) return;
     if (_unavailable == key) _unavailable = null;
     notifyListeners();
+    await _storeHidden();
+  }
+
+  List<String> get _hiddenToSave => {..._hidden, ..._hideLater}.toList();
+
+  Future<void> _storeHidden() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_hiddenKey, _hidden.toList());
+      await prefs.setStringList(_hiddenKey, _hiddenToSave);
     } catch (e) {
       _log.warning('Could not save hidden rows: ${e.runtimeType}');
     }
+  }
+
+  /// The person has seen the "not available" line. Saved as hidden at once, so
+  /// after a restart the row is gone; until then it stays where it is.
+  Future<void> _markForeign(String key) async {
+    _unavailable = key;
+    await restore();
+    if (_hidden.contains(key) || !_hideLater.add(key)) return;
+    await _storeHidden();
+  }
+
+  /// The app was left and opened again without a restart.
+  void reopened() {
+    if (_hideLater.isEmpty) return;
+    _hidden.addAll(_hideLater);
+    if (_hideLater.contains(_unavailable)) _unavailable = null;
+    _hideLater.clear();
+    notifyListeners();
   }
 
   /// The "not available" line is folded when the user goes to another eSIM.
@@ -241,7 +290,7 @@ class EsimTrafficService extends ChangeNotifier {
     if (!_saved.containsKey(key)) _unavailable = null;
     _failed.remove(key);
     if (!RegExp(r'^89\d{16,18}$').hasMatch(key)) {
-      _unavailable = key;
+      await _markForeign(key);
       notifyListeners();
       return;
     }
@@ -268,7 +317,7 @@ class EsimTrafficService extends ChangeNotifier {
         notifyListeners();
         await _remind(key, fresh, reminder);
       } else if (json['error'] == 'unknown' && !_saved.containsKey(key)) {
-        _unavailable = key;
+        await _markForeign(key);
       } else {
         _failed.add(key);
       }

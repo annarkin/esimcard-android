@@ -1,21 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/esim_traffic_service.dart';
+import '../services/sim_settings_service.dart';
 import '../settings/app_settings.dart';
 import 'common/loading_spinner.dart';
 import 'profiles_screen/esimcard_module_missing.dart';
 
-/// EsimCard: bottom strip of an eSIM card with the data balance.
-/// Texts agreed with Anton (27.12.2026).
+/// EsimCard: bottom strip of an eSIM card with the data balance and, on the
+/// enabled eSIM, the "Нет интернета?" steps.
+/// Texts agreed with Anton (27.12.2026, 28.12.2026).
 class EsimCardTrafficStrip extends StatefulWidget {
   final String iccid;
   final String name;
+
+  /// Only one eSIM of the module is on, so the steps are shown once.
+  final bool enabled;
+
+  static const String guideUrl = 'https://esimcard.ru/internet';
 
   const EsimCardTrafficStrip({
     super.key,
     required this.iccid,
     required this.name,
+    this.enabled = false,
   });
 
   @override
@@ -36,6 +45,8 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   EsimTrafficService get _service => EsimTrafficService.instance;
   bool _ru = true;
   bool _open = false;
+  bool _help = false;
+  bool _left = false;
 
   @override
   void initState() {
@@ -58,7 +69,12 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    // Not for the notification shade or a permission dialog.
+    if (state == AppLifecycleState.paused) _left = true;
+    if (state != AppLifecycleState.resumed) return;
+    if (_left) _service.reopened();
+    _left = false;
+    _refresh();
   }
 
   void _refresh() {
@@ -70,6 +86,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   /// The answer to the first tap is shown open.
   void _firstTap() {
     _open = true;
+    _help = false;
     _load();
   }
 
@@ -131,10 +148,227 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _service,
-      builder: (context, _) => _service.isShown(widget.iccid)
-          ? _content(context)
-          : const SizedBox.shrink(),
+      builder: (context, _) {
+        if (_service.isShown(widget.iccid)) return _content(context);
+        return _canHelp ? _helpOnly(context) : const SizedBox.shrink();
+      },
     );
+  }
+
+  /// Not when the data or the plan has ended: the steps would not help.
+  bool get _canHelp {
+    if (!widget.enabled ||
+        !_service.ready ||
+        EsimTrafficService.isRussian(widget.iccid)) {
+      return false;
+    }
+    final t = _service.traffic(widget.iccid);
+    return t == null ||
+        !const {
+          'used',
+          'expired',
+          'cancelled',
+        }.contains(t.stateAt(DateTime.now()));
+  }
+
+  void _toggleHelp() {
+    setState(() {
+      _help = !_help;
+      if (_help) _open = false;
+    });
+    if (_help && _service.isUnavailable(widget.iccid)) _service.collapse();
+  }
+
+  /// The balance row is hidden or switched off.
+  Widget _helpOnly(BuildContext context) {
+    final theme = Theme.of(context);
+    return _frame(
+      theme,
+      title: _helpTitle,
+      color: theme.colorScheme.primary,
+      onTap: _toggleHelp,
+      body: _help ? _helpBody(theme) : null,
+      endsWithLink: true,
+    );
+  }
+
+  String get _helpTitle => _ru ? 'Нет интернета?' : 'No internet?';
+
+  Widget _helpBody(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final small = TextStyle(
+      fontSize: 12,
+      height: 1.4,
+      color: scheme.onSurface.withValues(alpha: 0.65),
+    );
+    final strong = TextStyle(
+      fontWeight: FontWeight.w600,
+      color: scheme.onSurface,
+    );
+    final apn = _service.traffic(widget.iccid)?.apn ?? '';
+
+    // Text between asterisks is bold.
+    Widget step(int n, String text, [Widget? more]) {
+      final parts = text.split('*');
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 5),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$n.', style: small),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        for (var i = 0; i < parts.length; i++)
+                          TextSpan(
+                            text: parts[i],
+                            style: i.isOdd ? strong : null,
+                          ),
+                      ],
+                    ),
+                    style: small,
+                  ),
+                  ?more,
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final Widget? apnHint;
+    if (apn.isNotEmpty) {
+      apnHint = _apnBox(theme, apn);
+    } else if (!_service.isForeign(widget.iccid)) {
+      apnHint = Text(
+        _ru
+            ? 'Для eSIM с esimcard.ru он указан на странице вашей eSIM, ссылка в письме.'
+            : 'For eSIMs from esimcard.ru it is on your eSIM page, the link is in the email.',
+        style: small,
+      );
+    } else {
+      apnHint = null;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        step(
+          1,
+          _ru
+              ? 'eSIM работает только в стране поездки. *До прилёта интернета не будет.*'
+              : 'The eSIM works only in the country of your trip. *No internet before you arrive.*',
+        ),
+        step(
+          2,
+          _ru
+              ? 'В настройках телефона выберите для *мобильного интернета* SIM-карту с модулем.'
+              : 'In the phone settings choose the SIM with the module for *mobile data*.',
+        ),
+        step(
+          3,
+          _ru
+              ? 'Включите для неё *роуминг данных*.'
+              : 'Turn on *data roaming* for it.',
+        ),
+        step(
+          4,
+          _ru
+              ? 'Проверьте APN: *Настройки → SIM-карты → карта с модулем → Точки доступа (APN)*.'
+              : 'Check the APN: *Settings → SIM cards → the card with the module → Access point names*.',
+          apnHint,
+        ),
+        step(5, _ru ? '*Перезагрузите телефон.*' : '*Restart the phone.*'),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _link(
+            theme,
+            _ru ? 'Открыть настройки SIM-карт' : 'Open SIM card settings',
+            SimSettingsService.open,
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 5, 24, 6),
+          ),
+        ),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _link(
+              theme,
+              _ru ? 'Подробная инструкция' : 'Detailed guide',
+              () => launchUrl(
+                Uri.parse(EsimCardTrafficStrip.guideUrl),
+                mode: LaunchMode.externalApplication,
+              ),
+              padding: const EdgeInsetsDirectional.fromSTEB(0, 5, 8, 11),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 5, bottom: 11),
+              child: Text(
+                _ru ? 'нужен Wi\u2011Fi' : 'needs Wi\u2011Fi',
+                style: small,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _apnBox(ThemeData theme, String apn) {
+    final primary = theme.colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Tooltip(
+        message: _ru ? 'Скопировать' : 'Copy',
+        child: _plain(
+          onTap: () => _copyApn(apn),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Text('APN', style: TextStyle(fontSize: 12, color: primary)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    apn,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.copy_rounded, size: 16, color: primary),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _copyApn(String apn) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: apn));
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          content: Text(_ru ? 'APN скопирован' : 'APN copied'),
+        ),
+      );
   }
 
   Widget _content(BuildContext context) {
@@ -250,7 +484,10 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
       title: title,
       color: low ? theme.colorScheme.error : primary,
       onTap: () {
-        setState(() => _open = !_open);
+        setState(() {
+          _open = !_open;
+          _help = false;
+        });
         if (_open) _refresh();
       },
       body: _open ? body : null,
@@ -442,63 +679,130 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     bool loading = false,
     // The link has its own bottom space, so that it is easier to tap.
     bool endsWithLink = false,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Divider(
-        height: 1,
-        thickness: 0.5,
-        indent: 16,
-        endIndent: 16,
-        color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
-      ),
-      _plain(
-        // While loading the tap must not open the card menu behind the row.
-        onTap: onTap ?? (loading ? () {} : null),
-        child: Padding(
-          padding: trailing == null
-              ? EdgeInsets.fromLTRB(16, 9, 16, body == null ? 10 : 3)
-              : const EdgeInsets.only(left: 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: color,
-                  ),
-                ),
-              ),
-              if (trailing == null) const SizedBox(width: 8),
-              if (trailing != null)
-                trailing
-              else if (loading)
-                const LoadingSpinner(size: 14, strokeWidth: 2)
-              else
-                Icon(
-                  body == null
-                      ? Icons.keyboard_arrow_down_rounded
-                      : Icons.keyboard_arrow_up_rounded,
-                  size: 18,
-                  color: color,
-                ),
-            ],
-          ),
+  }) {
+    // The title of the steps-only row is the steps themselves.
+    final withHelp = _canHelp && trailing == null && title != _helpTitle;
+    final help = withHelp && _help;
+    final shown = help ? _helpBody(theme) : body;
+    final linkLast = help || endsWithLink;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(
+          height: 1,
+          thickness: 0.5,
+          indent: 16,
+          endIndent: 16,
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
         ),
-      ),
-      AnimatedSize(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        alignment: Alignment.topCenter,
-        child: body == null
-            ? const SizedBox(width: double.infinity)
-            : Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, endsWithLink ? 0 : 10),
-                child: SizedBox(width: double.infinity, child: body),
+        if (withHelp)
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              _half(
+                title,
+                color,
+                open: body != null && !help,
+                loading: loading,
+                onTap: onTap ?? (loading ? () {} : null),
               ),
+              _half(
+                _helpTitle,
+                theme.colorScheme.primary,
+                open: help,
+                onTap: _toggleHelp,
+              ),
+            ],
+          )
+        else
+          _plain(
+            // While loading the tap must not open the card menu behind the row.
+            onTap: onTap ?? (loading ? () {} : null),
+            child: Padding(
+              padding: trailing == null
+                  ? EdgeInsets.fromLTRB(16, 9, 16, body == null ? 10 : 3)
+                  : const EdgeInsets.only(left: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                  if (trailing == null) const SizedBox(width: 8),
+                  if (trailing != null)
+                    trailing
+                  else if (loading)
+                    const LoadingSpinner(size: 14, strokeWidth: 2)
+                  else
+                    Icon(
+                      body == null
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.keyboard_arrow_up_rounded,
+                      size: 18,
+                      color: color,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: shown == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, linkLast ? 0 : 10),
+                  child: SizedBox(width: double.infinity, child: shown),
+                ),
+        ),
+      ],
+    );
+  }
+
+  /// One of two titles in the row. They wrap on a narrow screen.
+  Widget _half(
+    String title,
+    Color color, {
+    required bool open,
+    required VoidCallback? onTap,
+    bool loading = false,
+  }) => _plain(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          if (loading)
+            const LoadingSpinner(size: 14, strokeWidth: 2)
+          else
+            Icon(
+              open
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: color,
+            ),
+        ],
       ),
-    ],
+    ),
   );
 }
