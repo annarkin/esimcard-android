@@ -416,8 +416,8 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
                 children: [
                   Text(
                     _ru
-                        ? 'Только для eSIM с esimcard.ru'
-                        : 'Only for eSIMs from esimcard.ru',
+                        ? 'Остаток виден только для eSIM с esimcard.ru'
+                        : 'The balance is shown only for eSIMs from esimcard.ru',
                     style: small,
                   ),
                   _link(

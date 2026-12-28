@@ -70,6 +70,10 @@ void main() {
     expect(find.text('Модуль готов'), findsOneWidget);
     expect(find.text('Ещё нет eSIM? Купить'), findsOneWidget);
     expect(find.byType(OutlinedButton), findsNWidgets(2));
+    expect(
+      find.text('С eSIM от EsimCard остаток трафика виден прямо в приложении'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Добавить eSIM'));
     await tester.tap(find.text('Обновить'));
     await tester.pumpAndSettle();

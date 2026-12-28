@@ -845,6 +845,17 @@ class NoProfilesState extends StatelessWidget {
             mode: LaunchMode.externalApplication,
           ),
         ),
+        Text(
+          ru
+              ? 'С eSIM от EsimCard остаток трафика виден прямо в приложении'
+              : 'With an eSIM from EsimCard you see the data balance right in the app',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.4,
+            color: AppTheme.onSurfaceSubtle(context),
+          ),
+        ),
         TextButton(
           onPressed: onRefresh,
           style: TextButton.styleFrom(

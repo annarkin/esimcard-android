@@ -263,7 +263,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Только для eSIM с esimcard.ru',
+        'Остаток виден только для eSIM с esimcard.ru',
       ),
       findsOneWidget,
     );
@@ -493,7 +493,7 @@ void main() {
     await show(tester, enabled: true);
     await tester.tap(find.text('Остаток трафика'));
     await tester.pumpAndSettle();
-    expect(find.text('Только для eSIM с esimcard.ru'), findsOneWidget);
+    expect(find.text('Остаток виден только для eSIM с esimcard.ru'), findsOneWidget);
     await save(tester, '24-help-foreign-tapped');
     await tester.tap(find.text(helpTitle));
     await tester.pumpAndSettle();
