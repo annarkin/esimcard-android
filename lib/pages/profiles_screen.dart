@@ -5270,7 +5270,10 @@ class _ProfilesScreenState extends State<ProfilesScreen>
     }
 
     if (_profiles!.isEmpty) {
-      return NoProfilesState(onRefresh: _listProfiles);
+      return NoProfilesState(
+        onRefresh: _listProfiles,
+        onAdd: _eid != null ? _handleDownload : null,
+      );
     }
 
     final filteredProfiles = _getFilteredSortedProfiles();

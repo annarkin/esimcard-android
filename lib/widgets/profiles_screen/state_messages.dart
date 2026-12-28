@@ -762,33 +762,99 @@ class NotLoadedState extends StatelessWidget {
   }
 }
 
+/// EsimCard: the module is empty. The first thing to do here is to add an
+/// eSIM. Texts agreed with Anton (29.12.2026).
 class NoProfilesState extends StatelessWidget {
   final VoidCallback onRefresh;
+  final VoidCallback? onAdd;
 
-  const NoProfilesState({super.key, required this.onRefresh});
+  const NoProfilesState({super.key, required this.onRefresh, this.onAdd});
+
+  Widget _button(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+  }) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: primary,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            side: BorderSide(color: primary.withValues(alpha: 0.45), width: 0.8),
+            textStyle: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          // Large system font: shrink only when the label does not fit.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20),
+                const SizedBox(width: 8),
+                Text(label),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final ru = esimCardRussian(context);
 
     return ColumnStateMessage(
       icon: Icon(
         Icons.sim_card_outlined,
-        size: 80,
-        color: AppTheme.onSurfaceVerySubtle(context),
+        size: 64,
+        color: theme.colorScheme.primary,
       ),
       title: l10n.noProfilesInstalled,
-      subtitle: l10n.noProfilesInstalledSubtitle,
+      subtitle: ru
+          ? 'Добавьте первую eSIM: отсканируйте QR-код из письма или вставьте код.'
+          : 'Add your first eSIM: scan the QR code from the email or paste the code.',
       actions: [
-        ElevatedButton.icon(
-          onPressed: onRefresh,
-          icon: const Icon(Icons.refresh, size: 18),
-          label: Text(l10n.refresh),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
-            foregroundColor: theme.colorScheme.onSurface,
+        _button(
+          context,
+          icon: Icons.add_rounded,
+          label: ru ? 'Добавить eSIM' : 'Add eSIM',
+          onPressed: onAdd,
+        ),
+        _button(
+          context,
+          icon: Icons.shopping_cart_outlined,
+          label: ru ? 'Ещё нет eSIM? Купить' : 'No eSIM yet? Buy',
+          onPressed: () => launchUrl(
+            Uri.parse(EsimCardSupportBar.tariffsUrl),
+            mode: LaunchMode.externalApplication,
           ),
+        ),
+        TextButton(
+          onPressed: onRefresh,
+          style: TextButton.styleFrom(
+            foregroundColor: theme.colorScheme.primary,
+            textStyle: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          child: Text(l10n.refresh),
         ),
       ],
     );
