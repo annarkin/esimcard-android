@@ -88,20 +88,23 @@
   var again = function (cls) { return '<button class="btn ' + (cls || '') + '" type="button" data-do="load">Обновить</button>'; };
   var copy = '<button class="btn sec" type="button" data-do="copy" data-key="ac" data-text="Скопировать код">Скопировать код</button>';
 
+  // Приложение есть только на Android, на iPhone строку не показываем
+  var appNote = ios ? '' : '<p class="sm">Остаток трафика можно смотреть прямо в приложении EsimCard: откройте карточку eSIM и нажмите «Остаток трафика». Обновите приложение до последней версии.</p>';
+
   function viewNew(d) {
     var p = String(d.ac || '').split('$'), qr = '<div class="qr ym-hide-content"></div>';
     var manual = '<p>Адрес SM-DP+:<br><span class="code ym-hide-content">' + esc(p[1]) + '</span></p><p>Код активации:<br><span class="code ym-hide-content">' + esc(p[2]) + '</span></p>';
     var h = '<div class="box"><h2>Установите eSIM</h2><p>Лучше заранее, дома по Wi-Fi. Срок начнётся при первом подключении к сети в поездке.</p>' + before(d);
     if (ios) return h + '<button class="btn" type="button" data-do="apple">Установить на iPhone</button><p>Нужна iOS 17.4 или новее.</p>' +
       '<details><summary>Другой способ</summary><p>Настройки → Сотовая связь → Добавить eSIM → Использовать QR-код. Отсканируйте код с другого экрана или введите данные вручную.</p>' + qr + manual + '</details></div>';
-    if (android) return h + '<button class="btn" type="button" data-do="app">Установить через приложение EsimCard</button><p>Для модуля EsimCard. Нет приложения? <a href="' + APP + '">Скачать</a></p></div>' +
+    if (android) return h + '<button class="btn" type="button" data-do="app">Установить через приложение EsimCard</button><p>Для модуля EsimCard. Нет приложения? <a href="' + APP + '">Скачать</a></p>' + appNote + '</div>' +
       '<div class="box"><h2>Телефон со встроенной eSIM?</h2><p>Настройки → Подключения → Диспетчер SIM → Добавить eSIM. Отсканируйте код с другого экрана или вставьте его вручную.</p>' + qr + copy + '</div>';
-    return h + '<p>Отсканируйте код телефоном, на который ставите eSIM.</p>' + qr + copy + '</div>';
+    return h + '<p>Отсканируйте код телефоном, на который ставите eSIM.</p>' + qr + copy + appNote + '</div>';
   }
   function viewInstalled(d) {
     return '<div class="box"><h2>eSIM установлена</h2>' + before(d) + '<p>Когда прилетите:</p><ol><li>Выберите эту eSIM для мобильных данных.</li><li>Включите для неё «Роуминг данных».</li></ol>' +
       '<p class="sm">Остаток трафика появится здесь после первого подключения. Не удаляйте eSIM: установить её второй раз не получится.</p>' +
-      '<p class="sm">Остаток трафика можно смотреть прямо в приложении EsimCard: откройте карточку eSIM и нажмите «Остаток трафика». Обновите приложение до последней версии.</p></div>' + noNet(d) + again('sec');
+      appNote + '</div>' + noNet(d) + again('sec');
   }
   function viewActive(d) {
     var soon = new Date(d.until) - Date.now() < 864e5, low = soon || (!d.daily && d.total > 0 && d.left / d.total <= 0.2), h;
