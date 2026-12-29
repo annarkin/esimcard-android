@@ -7,7 +7,7 @@
 
   var css = document.createElement('style');
   css.textContent = [
-    '#ecdays{max-width:520px;margin:0 auto;font-family:inherit;color:#0b2f40;font-size:16px;line-height:1.45}',
+    '#ecdays{max-width:520px;margin:0 auto;font-family:TildaSans,Arial,sans-serif;color:#0b2f40;font-size:16px;line-height:1.45}',
     '#ecdays *{box-sizing:border-box}#ecdays .bx{background:#fff;border:1.5px solid #d3e8f3;border-radius:22px;padding:22px 20px}',
     '#ecdays h2{margin:0 0 4px;font-size:24px;line-height:1.25;font-weight:700}#ecdays .m{color:#567080;font-size:15px;margin:0}',
     '#ecdays .l{font-weight:600;margin:20px 0 10px}#ecdays .ch{display:flex;flex-wrap:wrap;gap:8px}',
