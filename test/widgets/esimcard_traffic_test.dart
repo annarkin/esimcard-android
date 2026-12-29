@@ -68,7 +68,7 @@ void main() {
     client: MockClient((request) async {
       asked.add(request.body);
       if (!online) throw const SocketException('offline');
-      return http.Response(jsonEncode(reply()), 200);
+      return http.Response.bytes(utf8.encode(jsonEncode(reply())), 200);
     }),
   );
 
