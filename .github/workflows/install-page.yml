@@ -43,11 +43,13 @@ jobs:
             put install/logo.png -o logo.png;
             put install/my.js -o my.js;
             put install/my.html -o my.html;
+            put install/my-test.js -o my-test.js;
+            put install/my-test.html -o my-test.html;
             bye
           "
           curl -sS -D - -o new.html "$PUBLIC_URL" | grep -iE '^(HTTP|content-type)'
           cmp install/index.html new.html && echo "page is live and identical"
           curl -sS -D - -o p.js "${PUBLIC_URL}page.js" | grep -iE '^(HTTP|content-type|cache-control|expires)'
           cmp install/page.js p.js && echo "page.js is live and identical"
-          for f in qr.js logo.png my.js my.html; do curl -sS -o f.tmp "${PUBLIC_URL}$f"; cmp "install/$f" f.tmp && echo "$f is live and identical"; done
+          for f in qr.js logo.png my.js my.html my-test.js my-test.html; do curl -sS -o f.tmp "${PUBLIC_URL}$f"; cmp "install/$f" f.tmp && echo "$f is live and identical"; done
           curl -sSI https://easyeuicc.ru/download/EsimCard.apk | grep -iE '^(HTTP|content-length)'
