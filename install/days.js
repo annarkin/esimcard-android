@@ -1,5 +1,6 @@
 /* EsimCard: посуточные тарифы на выбор дней.
-   Товар в каталоге = 1 день (артикул …-1D), количество в корзине = число дней одной eSIM. */
+   Товар в каталоге = 1 день (артикул …-1D), количество в корзине = число дней одной eSIM.
+   Скидка за срок: товары …-1D10, …-1D20, …-1D30 (от 10, 20, 30 дней) со своей ценой дня. */
 (function () {
   // На странице страны: <script src="…/days.js" data-country="Китай">. Раздел «Безлимит*» заменяется,
   // только когда каталог ответил, иначе остаются прежние карточки.
@@ -9,7 +10,7 @@
     if (!page || !page.querySelector('.js-grid2')) return;
     inPage = true; box = document.createElement('div'); box.id = 'ecdays'; page.classList.add('ec-new');
   }
-  var PART = '495313929617', MAX = 30, QUICK = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 30];
+  var PART = '495313929617', MAX = 30, QUICK = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30], TIERS = [30, 20, 10], DAY = /-1D(10|20|30)?$/;
   var country = box.getAttribute('data-country') || me && me.getAttribute('data-country') || '', items = [], cur = 0, days = 5;
 
   var css = document.createElement('style');
@@ -26,6 +27,8 @@
     '#ecdays .st button[disabled]{opacity:.35;cursor:default}#ecdays .n{min-width:62px;text-align:center;color:#0f3b4d;font-size:16px;font-weight:600}',
     '#ecdays .t{display:flex;flex-direction:column;margin-top:20px;padding:16px;border-radius:16px;background:#f3fafd}#ecdays .y{font-size:18px;font-weight:600;margin:2px 0 12px}',
     '#ecdays .s{font-size:32px;line-height:1.2;font-weight:700;white-space:nowrap;margin:2px 0 16px}',
+    '#ecdays .old{color:#7f9baa;font-size:17px;font-weight:400;text-decoration:line-through}#ecdays .s.d{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;margin-bottom:6px}#ecdays .sv{align-self:flex-start;margin:0 0 16px;padding:4px 10px;border-radius:9px;background:#e3f6ec;color:#12704a;font-size:14px;font-weight:600}',
+    '#ecdays .hint{margin:10px 0 0;color:#5c8294;font-size:14px}#ecdays .dd .o{min-height:48px;line-height:1.15}#ecdays .dd .o small{margin-top:1px;color:#12704a;font-size:11.5px;font-weight:600}',
     '#ecdays .go{width:100%;min-height:50px;margin-top:auto;border:0;border-radius:14px;background:linear-gradient(120deg,#05658a,#1e91be);color:#fff;font-size:17px;font-weight:700}',
     '#ecdays .f{margin:16px 0 0;color:#5c8294;font-size:14px}#ecdays button:focus-visible{outline:3px solid #7fc4e6;outline-offset:2px}',
     '@container (max-width:290px){#ecdays .st{gap:5px;font-size:14px}#ecdays .st button{width:40px;height:40px}#ecdays .n{min-width:56px;font-size:15px}}',
@@ -72,13 +75,18 @@
   function money(n) { return Math.round(n).toLocaleString('ru-RU') + ' ₽'; }
   function opt(kind, i, on, text, label) { return '<button class="o" type="button" role="radio"' + (label ? ' aria-label="' + label + '"' : '') + ' aria-checked="' + on + '" data-k="' + kind + '" data-i="' + i + '">' + text + '</button>'; }
 
+  // Товар, по которому продаём столько дней: ступень скидки или обычный день
+  function at(x, n) { for (var i = 0; i < TIERS.length; i++) if (n >= TIERS[i] && x.tiers[TIERS[i]]) return x.tiers[TIERS[i]]; return x; }
+  function off(x, n) { var t = at(x, n); return t === x ? 0 : Math.floor((1 - t.price / x.price) * 100 + 0.5); }
+  function saleOf(n) { var a = items.map(function (x) { return off(x, n) ? 1 : 0; }); return a.indexOf(0) < 0 ? n >= 30 ? 15 : n >= 20 ? 10 : 5 : 0; }
+
   function draw(focus) {
-    var p = items[cur];
+    var p = items[cur], now = at(p, days), sum = now.price * days, save = p.price * days - sum, sale = saleOf(30);
     box.innerHTML = '<div class="bx">' + (inPage ? '' : '<h2>Безлимит* · ' + country + '</h2><p class="m">Каждый день новый лимит на полной скорости</p>') +
-      '<div class="co"><div><p class="l" id="ecd1">Сколько в день</p><div class="g" role="radiogroup" aria-labelledby="ecd1">' + items.map(function (x, i) { return opt('g', i, i === cur, x.limit + '<small>' + money(x.price) + ' в день</small>'); }).join('') + '</div>' +
-      '<p class="l" id="ecd2">На сколько дней</p><div class="dd" role="radiogroup" aria-labelledby="ecd2">' + QUICK.map(function (n) { return opt('d', n, n === days, n, n + ' ' + unit(n)); }).join('') + '</div>' +
-      '<div class="st"><span>Другой срок</span><button type="button" data-k="minus" aria-label="Меньше дней"' + (days <= 1 ? ' disabled' : '') + '>−</button><span class="n">' + days + ' ' + unit(days) + '</span><button type="button" data-k="plus" aria-label="Больше дней"' + (days >= MAX ? ' disabled' : '') + '>+</button></div></div>' +
-      '<div class="t" aria-live="polite"><p class="m">Ваш тариф</p><div class="y">' + p.limit + ' в день, ' + days + ' ' + unit(days) + '</div><p class="m">' + money(p.price) + ' × ' + days + ' ' + unit(days) + '</p><div class="s">' + money(p.price * days) + '</div>' +
+      '<div class="co"><div><p class="l" id="ecd1">Сколько в день</p><div class="g" role="radiogroup" aria-labelledby="ecd1">' + items.map(function (x, i) { return opt('g', i, i === cur, x.limit + '<small>' + money(at(x, days).price) + ' в день</small>'); }).join('') + '</div>' +
+      '<p class="l" id="ecd2">На сколько дней</p><div class="dd" role="radiogroup" aria-labelledby="ecd2">' + QUICK.map(function (n) { return opt('d', n, n === days, n + (n >= 10 && saleOf(n) ? '<small>−' + saleOf(n) + '%</small>' : ''), n + ' ' + unit(n) + (n >= 10 && saleOf(n) ? ', скидка ' + saleOf(n) + '%' : '')); }).join('') + '</div>' +
+      '<div class="st"><span>Другой срок</span><button type="button" data-k="minus" aria-label="Меньше дней"' + (days <= 1 ? ' disabled' : '') + '>−</button><span class="n">' + days + ' ' + unit(days) + '</span><button type="button" data-k="plus" aria-label="Больше дней"' + (days >= MAX ? ' disabled' : '') + '>+</button></div>' + (sale ? '<p class="hint">Чем дольше, тем дешевле день: от 10 дней −5%, от 20 −10%, от 30 −15%.</p>' : '') + '</div>' +
+      '<div class="t" aria-live="polite"><p class="m">Ваш тариф</p><div class="y">' + p.limit + ' в день, ' + days + ' ' + unit(days) + '</div><p class="m">' + money(now.price) + ' × ' + days + ' ' + unit(days) + '</p><div class="s' + (save > 0 ? ' d' : '') + '">' + money(sum) + (save > 0 ? '<s class="old">' + money(p.price * days) + '</s>' : '') + '</div>' + (save > 0 ? '<div class="sv">Выгода ' + money(save) + '</div>' : '') +
       '<button class="go" type="button" data-k="buy">Купить</button></div></div>' +
       '<p class="f">* После дневного лимита скорость снижается до ' + p.speed + ' Мбит/с, на следующий день снова полная.</p></div>';
     var e = focus && box.querySelector(focus); if (e && !e.disabled) e.focus();
@@ -90,17 +98,25 @@
     try { window.tcart__updateTotalProductsinCartObj(); window.tcart__saveLocalObj(); } catch (e) {}
   }
   function redraw() { try { window.tcart__reDrawProducts(); window.tcart__reDrawTotal(); window.tcart__reDrawCartIcon(); } catch (e) {} }
+  // В корзине поменяли число дней: берём товар нужной ступени, чтобы цена дня совпала со сроком
+  function retier(p, n) {
+    var base = String(p.sku).replace(DAY, '-1D'), x = items.filter(function (i) { return i.sku === base; })[0], t = x && at(x, n);
+    if (!t || t.sku === p.sku) return false;
+    p.sku = t.sku; p.uid = t.uid; p.name = t.title; p.price = t.price; p.amount = t.price * n;
+    return true;
+  }
   // В корзине у такого товара количество — это дни, больше 30 нельзя
   function cartRows() {
     var fixed = false;
     document.querySelectorAll('.t706__product').forEach(function (row) {
       var p = cart()[+row.getAttribute('data-cart-product-i')], q = row.querySelector('.t706__product-quantity'), t = row.querySelector('.t706__product-title');
-      var on = !!p && /-1D$/.test(p.sku || '');
+      var on = !!p && DAY.test(p.sku || '');
       row.classList.toggle('ec-days', on); if (!on || !q) return;
       var n = parseInt(p.quantity, 10) || 1;
       if (n > MAX) { p.quantity = MAX; p.amount = p.price * MAX; n = MAX; fixed = true; }
+      if (retier(p, n)) fixed = true;
       if (q.getAttribute('data-unit') !== unit(n)) q.setAttribute('data-unit', unit(n));
-      var s = t && t.firstChild, name = String(p.name).replace(/\s*·\s*1 день$/, '');
+      var s = t && t.firstChild, name = String(p.name).replace(/\s*·\s*(1 день|от \d+ дней)$/, '');
       if (s && s.nodeType === 3 && s.nodeValue !== name) s.nodeValue = name;
     });
     if (fixed) { sync(); redraw(); }
@@ -110,11 +126,11 @@
     if (l && !l.ecDays) { l.ecDays = true; new MutationObserver(cartRows).observe(l, { childList: true, subtree: true, characterData: true }); }
   }
   function buy() {
-    var p = items[cur];
+    var base = items[cur].sku, p = at(items[cur], days);
     if (typeof window.tcart__addProduct !== 'function') { alert('Корзина ещё загружается. Попробуйте через пару секунд.'); return; }
     // Тот же тариф уже в корзине: меняем число дней, а не складываем
     // Сразу сохраняем: при добавлении Tilda перечитывает корзину из памяти браузера
-    window.tcart.products = cart().filter(function (x) { return x.sku !== p.sku; });
+    window.tcart.products = cart().filter(function (x) { return String(x.sku).replace(DAY, '-1D') !== base; });
     sync();
     window.tcart__addProduct({ name: p.title, price: p.price, quantity: days, sku: p.sku, uid: p.uid, img: p.img, inv: 9999 });
     // Дней ровно столько, сколько выбрано
@@ -136,12 +152,14 @@
     draw(k === 'g' ? '[data-k=g][aria-checked=true]' : k === 'd' ? '[data-k=d][aria-checked=true]' : '[data-k=' + k + ']');
   });
 
-  fetch('https://store.tildaapi.com/api/getproductslist/?storepartuid=' + PART + '&slice=1&size=500&c=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
-    items = (j.products || []).map(function (p) {
+  fetch('https://store.tildaapi.com/api/getproductslist/?storepartuid=' + PART + '&slice=1&size=100&filters[query]=' + encodeURIComponent(country) + '&c=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
+    var all = (j.products || []).map(function (p) {
       var a = String(p.title).split('·').map(function (x) { return x.trim(); }), m = /([\d.,]+)\s*(МБ|ГБ)/.exec(a[1] || '') || [], s = /скорости до ([\d,]+) Мбит/.exec(p.text || ''), img = '';
       try { img = JSON.parse(p.gallery)[0].img; } catch (e) {}
       return { country: a[0], limit: m[1] + ' ' + m[2], mb: parseFloat(String(m[1]).replace(',', '.')) * (m[2] === 'ГБ' ? 1000 : 1), price: parseFloat(p.price), sku: String(p.sku), uid: String(p.uid), title: p.title, img: img, speed: s ? s[1] : '' };
-    }).filter(function (x) { return x.country === country && x.mb && x.price > 0 && x.speed && /-1D$/.test(x.sku); }).sort(function (x, y) { return x.mb - y.mb; });
+    }).filter(function (x) { return x.country === country && x.mb && x.price > 0 && x.speed && DAY.test(x.sku); });
+    items = all.filter(function (x) { return /-1D$/.test(x.sku); }).sort(function (x, y) { return x.mb - y.mb; });
+    items.forEach(function (x) { x.tiers = {}; all.forEach(function (t) { if (t !== x && t.sku.replace(DAY, '-1D') === x.sku && t.price < x.price) x.tiers[t.sku.slice(-2)] = t; }); });
     if (!items.length) return fail();
     items.forEach(function (x, i) { if (x.mb === 2000) cur = i; });
     if (inPage) {
