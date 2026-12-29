@@ -2,7 +2,7 @@
    Товар в каталоге = 1 день (артикул …-1D), количество в корзине = число дней одной eSIM. */
 (function () {
   var box = document.getElementById('ecdays'); if (!box) return;
-  var PART = '495313929617', MAX = 30, QUICK = [1, 3, 5, 7, 10, 15, 30];
+  var PART = '495313929617', MAX = 30, QUICK = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 30];
   var country = box.getAttribute('data-country') || '', items = [], cur = 0, days = 5;
 
   var css = document.createElement('style');
@@ -11,6 +11,7 @@
     '#ecdays *{box-sizing:border-box}#ecdays .bx{background:#fff;border:1.5px solid #d3e8f3;border-radius:22px;padding:22px 20px}',
     '#ecdays h2{margin:0 0 4px;font-size:24px;line-height:1.25;font-weight:700}#ecdays .m{color:#567080;font-size:15px;margin:0}',
     '#ecdays .l{font-weight:600;margin:20px 0 10px}#ecdays .ch{display:flex;flex-wrap:wrap;gap:8px}',
+    '#ecdays .dd{display:grid;grid-template-columns:repeat(6,1fr)}#ecdays .dd .o{padding:8px 0;text-align:center}',
     '#ecdays button{font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}',
     '#ecdays .o{min-height:44px;padding:8px 14px;border:1.5px solid #d3e8f3;border-radius:13px;background:#fff;color:#0b2f40}',
     '#ecdays .o[aria-checked=true]{border-color:#1b85b5;background:#eaf6fc;font-weight:600}',
@@ -25,13 +26,13 @@
 
   function unit(n) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'день' : a > 1 && a < 5 && (b < 12 || b > 14) ? 'дня' : 'дней'; }
   function money(n) { return Math.round(n).toLocaleString('ru-RU') + ' ₽'; }
-  function opt(kind, i, on, text) { return '<button class="o" type="button" role="radio" aria-checked="' + on + '" data-k="' + kind + '" data-i="' + i + '">' + text + '</button>'; }
+  function opt(kind, i, on, text, label) { return '<button class="o" type="button" role="radio"' + (label ? ' aria-label="' + label + '"' : '') + ' aria-checked="' + on + '" data-k="' + kind + '" data-i="' + i + '">' + text + '</button>'; }
 
   function draw(focus) {
     var p = items[cur];
     box.innerHTML = '<div class="bx"><h2>Безлимит* · ' + country + '</h2><p class="m">Каждый день новый лимит на полной скорости</p>' +
       '<div class="l" id="ecd1">Сколько в день</div><div class="ch" role="radiogroup" aria-labelledby="ecd1">' + items.map(function (x, i) { return opt('g', i, i === cur, x.limit); }).join('') + '</div>' +
-      '<div class="l" id="ecd2">На сколько дней</div><div class="ch" role="radiogroup" aria-labelledby="ecd2">' + QUICK.map(function (n) { return opt('d', n, n === days, n + ' ' + unit(n)); }).join('') + '</div>' +
+      '<div class="l" id="ecd2">На сколько дней</div><div class="ch dd" role="radiogroup" aria-labelledby="ecd2">' + QUICK.map(function (n) { return opt('d', n, n === days, n, n + ' ' + unit(n)); }).join('') + '</div>' +
       '<div class="st"><button type="button" data-k="minus" aria-label="Меньше дней"' + (days <= 1 ? ' disabled' : '') + '>−</button><span class="n" aria-live="polite">' + days + ' ' + unit(days) + '</span><button type="button" data-k="plus" aria-label="Больше дней"' + (days >= MAX ? ' disabled' : '') + '>+</button></div>' +
       '<div class="t"><span class="m">' + money(p.price) + ' в день</span><span class="s">' + money(p.price * days) + '</span></div>' +
       '<button class="go" type="button" data-k="buy">Купить</button>' +
