@@ -1,6 +1,7 @@
 package ee.nekoko.nlpa2
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
@@ -47,9 +48,30 @@ class CertificatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             } catch (e: Exception) {
                 result.error("ERROR", e.message, null)
             }
+        } else if (call.method == "openSimSettings") {
+            result.success(openSimSettings())
         } else {
             result.notImplemented()
         }
+    }
+
+    /** SIM card settings are named differently on phones: the first one that opens wins. */
+    private fun openSimSettings(): Boolean {
+        for (action in listOf(
+                "android.settings.MANAGE_ALL_SIM_PROFILES_SETTINGS", // Android 11+
+                "android.settings.NETWORK_OPERATOR_SETTINGS",
+                "android.settings.DATA_ROAMING_SETTINGS",
+                "android.settings.WIRELESS_SETTINGS",
+                "android.settings.SETTINGS",
+        )) {
+            try {
+                context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (_: Exception) {
+                // No such screen on this phone, or it is closed to other apps.
+            }
+        }
+        return false
     }
 
     @Suppress("DEPRECATION")

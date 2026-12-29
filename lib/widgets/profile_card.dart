@@ -269,6 +269,7 @@ class ProfileCard extends StatelessWidget {
                           key: ValueKey('traffic-${profile.iccid}'),
                           iccid: profile.iccid,
                           name: profile.displayName,
+                          enabled: profile.enabled,
                         ),
                     ],
                   ),

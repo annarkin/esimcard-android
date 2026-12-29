@@ -3354,6 +3354,13 @@ class _ProfilesScreenState extends State<ProfilesScreen>
             icon: Icons.data_usage_rounded,
             value: 'traffic',
           ),
+        if (profile.enabled &&
+            EsimTrafficService.instance.isHelpHidden(profile.iccid))
+          AdaptiveContextMenuItem(
+            label: esimCardRussian(context) ? 'Помощь' : 'Help',
+            icon: Icons.help_outline_rounded,
+            value: 'help',
+          ),
         AdaptiveContextMenuItem(
           label: AppLocalizations.of(context)!.details,
           icon: Icons.info_outline_rounded,
@@ -3398,6 +3405,11 @@ class _ProfilesScreenState extends State<ProfilesScreen>
     if (result == 'usage') _showDataUsageDialog(profile);
     if (result == 'traffic') {
       unawaited(EsimTrafficService.instance.setHidden(profile.iccid, false));
+    }
+    if (result == 'help') {
+      unawaited(
+        EsimTrafficService.instance.setHelpHidden(profile.iccid, false),
+      );
     }
     if (result?.startsWith('plugin_') ?? false) {
       final index = int.tryParse(result!.substring(7));
@@ -5258,7 +5270,10 @@ class _ProfilesScreenState extends State<ProfilesScreen>
     }
 
     if (_profiles!.isEmpty) {
-      return NoProfilesState(onRefresh: _listProfiles);
+      return NoProfilesState(
+        onRefresh: _listProfiles,
+        onAdd: _eid != null ? _handleDownload : null,
+      );
     }
 
     final filteredProfiles = _getFilteredSortedProfiles();

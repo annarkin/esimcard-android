@@ -67,13 +67,14 @@ jobs:
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings \
             lib/services/esim_traffic_service.dart lib/widgets/esimcard_traffic_strip.dart \
+            lib/services/sim_settings_service.dart lib/widgets/profiles_screen/state_messages.dart \
             lib/services/local_notification_service.dart lib/pages/settings_page.dart \
             lib/pages/settings/redaction_settings_page.dart lib/pages/profiles_screen.dart \
             lib/utils/size_formatter.dart lib/widgets/euicc_info_dialog.dart \
             lib/widgets/profile_card.dart lib/widgets/profiles_screen/eid_container.dart
           FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")" \
             TRAFFIC_SHOTS="$PWD/screens" \
-            flutter test test/widgets/esimcard_traffic_test.dart test/version_matches_pubspec_test.dart \
+            flutter test test/widgets/esimcard_traffic_test.dart test/widgets/no_profiles_state_test.dart test/version_matches_pubspec_test.dart \
               test/utils/size_formatter_ru_test.dart test/widgets/euicc_info_dialog_test.dart
 
       - uses: actions/upload-artifact@v4
