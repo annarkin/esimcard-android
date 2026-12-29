@@ -79,11 +79,11 @@ class EsimTraffic {
       ? 'expired'
       : state;
 
-  /// Only our own page, and only while the eSIM can still take more data or
-  /// days. The server decides which plans get the link.
+  /// Only our own page, and only while the eSIM can still take more data.
   Uri? topupAt(DateTime now) {
     final link = topup ?? '';
-    return const {'active', 'used'}.contains(stateAt(now)) &&
+    return !daily &&
+            const {'active', 'used'}.contains(stateAt(now)) &&
             (until == null || until!.isAfter(now)) &&
             link.startsWith('https://esimcard.ru/my-esim#')
         ? Uri.tryParse(link)
@@ -360,12 +360,7 @@ class EsimTrafficService extends ChangeNotifier {
       if (json['ok'] == true) {
         // No link in the answer: this eSIM cannot be topped up.
         final fresh = EsimTraffic.fromJson({'topup': '', ...json});
-        final old = _saved[key];
-        if (old != null &&
-            (fresh.total > old.total ||
-                (fresh.until != null &&
-                    old.until != null &&
-                    fresh.until!.isAfter(old.until!)))) {
+        if (fresh.total > (_saved[key]?.total ?? fresh.total)) {
           _topupUntil.remove(key);
         }
         _saved[key] = fresh;
