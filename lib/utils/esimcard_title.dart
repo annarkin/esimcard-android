@@ -26,6 +26,16 @@ class EsimCardTitle {
     return plan(context, profile) ?? shown;
   }
 
+  /// Flag of the trip country, not of the operator that issued the eSIM.
+  /// Null: keep the usual flag (other sellers, "Скрытие данных").
+  static String? flagAsset(EuiccProfile profile) {
+    if (ProfileRedaction.flagUrl(profile) != profile.flagUrl) return null;
+    final code = EsimTrafficService.instance.traffic(profile.iccid)?.flag ?? '';
+    return RegExp(r'^[A-Z]{2}$').hasMatch(code)
+        ? 'assets/flags/$code.png'
+        : null;
+  }
+
   /// Menu and questions about this eSIM: the same name as on the card.
   static String of(BuildContext context, EuiccProfile profile) =>
       plan(context, profile) ?? profile.displayName;

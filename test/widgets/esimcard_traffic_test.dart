@@ -858,6 +858,7 @@ void main() {
       ..._answer('active'),
       'apn': 'internet',
       'place': 'Турция',
+      'flag': 'TR',
     };
     await EsimTrafficService.instance.load(_iccid);
     final next = service();
@@ -882,5 +883,41 @@ void main() {
     await updated.refreshIfStale(_iccid);
     expect(asked, hasLength(2));
     expect(updated.traffic(_iccid)!.title, 'Турция, 5 ГБ');
+  });
+
+  testWidgets('flag of the trip country is in the app', (tester) async {
+    expect(EsimCardTitle.flagAsset(profile()), isNull);
+    // All countries sold on 30.12.2026.
+    const sold =
+        'AE AM AT AZ BA BE BG CN CY CZ DE DK DO EE EG ES FI FR GB GE GR HK HR '
+        'HU ID IE IN IS IT JO JP KG KH KR KZ LA LK LT LU MA ME MT MX MY NL NO '
+        'OM PH PL PT RO RS SA SE SG SI SK TH TJ TR TZ US UZ VN';
+    for (final code in sold.split(' ')) {
+      expect(File('assets/flags/$code.png').existsSync(), isTrue, reason: code);
+    }
+    reply = () => {..._answer('active'), 'place': 'Таиланд', 'flag': 'TH'};
+    await EsimTrafficService.instance.load(_iccid);
+    final asset = EsimCardTitle.flagAsset(profile());
+    expect(asset, 'assets/flags/TH.png');
+    // A renamed card has the flag too.
+    expect(EsimCardTitle.flagAsset(profile(nickname: 'Отпуск')), asset);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Image.asset(asset!),
+      ),
+    );
+    await tester.runAsync(
+      () => precacheImage(
+        AssetImage(asset),
+        tester.element(find.byType(Image)),
+        onError: (e, _) => fail('$e'),
+      ),
+    );
+    for (final bad in ['', 'th', '../X', 'THA']) {
+      reply = () => {..._answer('active'), 'flag': bad};
+      await EsimTrafficService.instance.load(_iccid);
+      expect(EsimCardTitle.flagAsset(profile()), isNull, reason: bad);
+    }
   });
 }

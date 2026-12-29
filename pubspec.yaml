@@ -116,6 +116,7 @@ flutter:
     - assets/flavor.json
     - assets/variant_tabs.yaml
     - assets/turtle.webp
+    - assets/flags/
     - data/reference_sizes_simple.json
     - assets/fonts/static/
     - assets/ts43/entitlement.json

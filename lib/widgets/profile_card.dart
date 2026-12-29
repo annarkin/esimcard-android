@@ -120,7 +120,12 @@ class ProfileCard extends StatelessWidget {
                                     children: [
                                       Row(
                                         children: [
-                                          _buildFlagWidget(theme),
+                                          ListenableBuilder(
+                                            listenable:
+                                                EsimTrafficService.instance,
+                                            builder: (context, _) =>
+                                                _buildFlagWidget(theme),
+                                          ),
                                           const SizedBox(width: 6),
                                           Flexible(
                                             // The plan name comes with the
@@ -354,6 +359,7 @@ class ProfileCard extends StatelessWidget {
       );
     }
 
+    final trip = EsimCardTitle.flagAsset(profile);
     return Container(
       width: width,
       height: height,
@@ -369,18 +375,26 @@ class ProfileCard extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: CachedNetworkImage(
-          imageUrl: ProfileRedaction.flagUrl(profile),
-          fit: BoxFit.cover,
-          errorWidget: (context, url, error) => Icon(
-            Icons.flag_outlined,
-            size: isCompact ? 12 : 14,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-          ),
-        ),
+        child: trip == null
+            ? _issuerFlag(theme)
+            : Image.asset(
+                trip,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stack) => _issuerFlag(theme),
+              ),
       ),
     );
   }
+
+  Widget _issuerFlag(ThemeData theme) => CachedNetworkImage(
+    imageUrl: ProfileRedaction.flagUrl(profile),
+    fit: BoxFit.cover,
+    errorWidget: (context, url, error) => Icon(
+      Icons.flag_outlined,
+      size: isCompact ? 12 : 14,
+      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+    ),
+  );
 
   Widget _buildTagChip(ProfileTag tag, ThemeData theme, BuildContext context) {
     if (tag is DateTag) {

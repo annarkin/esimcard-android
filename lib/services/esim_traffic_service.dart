@@ -31,6 +31,10 @@ class EsimTraffic {
   /// Null in answers saved before 6092: not asked yet.
   final String? place;
 
+  /// Country code of the trip for the flag, "TR". Empty: not known.
+  /// Null in answers saved before 6092: not asked yet.
+  final String? flag;
+
   /// Data per day of a daily plan, 0 if not known.
   final int perDay;
 
@@ -47,6 +51,7 @@ class EsimTraffic {
     this.apn,
     this.topup,
     this.place,
+    this.flag,
     this.perDay = 0,
   });
 
@@ -66,6 +71,7 @@ class EsimTraffic {
       apn: j['apn'] as String?,
       topup: j['topup'] as String?,
       place: j['place'] as String?,
+      flag: j['flag'] as String?,
       perDay: n('perDay'),
     );
   }
@@ -83,6 +89,7 @@ class EsimTraffic {
     if (apn != null) 'apn': apn,
     if (topup != null) 'topup': topup,
     if (place != null) 'place': place,
+    if (flag != null) 'flag': flag,
     if (perDay > 0) 'perDay': perDay,
   };
 
@@ -226,7 +233,7 @@ class EsimTrafficService extends ChangeNotifier {
         );
         // Saved by an older version: get what it did not know.
         final t = _saved[iccid]!;
-        if (t.apn == null || t.topup == null || t.place == null) {
+        if (t.apn == null || t.topup == null || t.flag == null) {
           _refreshNow.add(iccid);
         }
       });
@@ -396,6 +403,7 @@ class EsimTrafficService extends ChangeNotifier {
         final fresh = EsimTraffic.fromJson({
           'topup': '',
           'place': '',
+          'flag': '',
           ...json,
         });
         if (fresh.total > (_saved[key]?.total ?? fresh.total)) {
