@@ -15,6 +15,9 @@ class EsimCardTrafficStrip extends StatefulWidget {
   final String iccid;
   final String name;
 
+  /// The person gave this name: the reminder uses it, not "Турция, 1 ГБ".
+  final bool renamed;
+
   /// Only one eSIM of the module is on, so the steps are shown once.
   final bool enabled;
 
@@ -24,6 +27,7 @@ class EsimCardTrafficStrip extends StatefulWidget {
     super.key,
     required this.iccid,
     required this.name,
+    this.renamed = false,
     this.enabled = false,
   });
 
@@ -96,10 +100,11 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     }
     final time = _time(t.until!);
     final day = _day(t.updated ?? t.fetchedAt);
+    final name = _ru && !widget.renamed ? t.title ?? widget.name : widget.name;
     return (
       title: _ru
-          ? 'eSIM ${widget.name} заканчивается завтра в $time'
-          : 'eSIM ${widget.name} ends tomorrow at $time',
+          ? 'eSIM $name заканчивается завтра в $time'
+          : 'eSIM $name ends tomorrow at $time',
       body: t.daily
           ? (_ru
                 ? 'Израсходовано всего ${_volume(t.used)} на $day'

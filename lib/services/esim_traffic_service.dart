@@ -27,6 +27,13 @@ class EsimTraffic {
   /// Null in answers saved before 6092: not asked yet.
   final String? topup;
 
+  /// Country of the plan in Russian, "Турция". Empty: not known.
+  /// Null in answers saved before 6092: not asked yet.
+  final String? place;
+
+  /// Data per day of a daily plan, 0 if not known.
+  final int perDay;
+
   const EsimTraffic({
     required this.state,
     required this.daily,
@@ -39,6 +46,8 @@ class EsimTraffic {
     this.updated,
     this.apn,
     this.topup,
+    this.place,
+    this.perDay = 0,
   });
 
   factory EsimTraffic.fromJson(Map<String, dynamic> j) {
@@ -56,6 +65,8 @@ class EsimTraffic {
       fetchedAt: d('fetchedAt') ?? DateTime.now(),
       apn: j['apn'] as String?,
       topup: j['topup'] as String?,
+      place: j['place'] as String?,
+      perDay: n('perDay'),
     );
   }
 
@@ -71,6 +82,8 @@ class EsimTraffic {
     'fetchedAt': fetchedAt.toUtc().toIso8601String(),
     if (apn != null) 'apn': apn,
     if (topup != null) 'topup': topup,
+    if (place != null) 'place': place,
+    if (perDay > 0) 'perDay': perDay,
   };
 
   /// The saved answer can be old: the plan may have ended since then.
@@ -88,6 +101,25 @@ class EsimTraffic {
             link.startsWith('https://esimcard.ru/my-esim#')
         ? Uri.tryParse(link)
         : null;
+  }
+
+  /// Card title: "Турция, 5 ГБ", "Китай, 500 МБ в день". Null: not known, the
+  /// name from the supplier stays. Agreed with Anton 30.12.2026.
+  String? get title {
+    final country = (place ?? '').trim();
+    if (country.isEmpty) return null;
+    if (daily) {
+      return perDay > 0 ? '$country, ${volumeRu(perDay)} в день' : country;
+    }
+    return total > 0 ? '$country, ${volumeRu(total)}' : country;
+  }
+
+  static String volumeRu(int bytes) {
+    final mb = bytes / 1048576;
+    if (mb < 1000) return '${mb.round()} МБ';
+    var gb = (mb / 1024).toStringAsFixed(1);
+    if (gb.endsWith('.0')) gb = gb.substring(0, gb.length - 2);
+    return '${gb.replaceAll('.', ',')} ГБ';
   }
 
   bool lowAt(DateTime now) =>
@@ -194,7 +226,9 @@ class EsimTrafficService extends ChangeNotifier {
         );
         // Saved by an older version: get what it did not know.
         final t = _saved[iccid]!;
-        if (t.apn == null || t.topup == null) _refreshNow.add(iccid);
+        if (t.apn == null || t.topup == null || t.place == null) {
+          _refreshNow.add(iccid);
+        }
       });
     } catch (e) {
       _log.warning('Could not read saved balances: ${e.runtimeType}');
@@ -359,7 +393,11 @@ class EsimTrafficService extends ChangeNotifier {
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       if (json['ok'] == true) {
         // No link in the answer: this eSIM cannot be topped up.
-        final fresh = EsimTraffic.fromJson({'topup': '', ...json});
+        final fresh = EsimTraffic.fromJson({
+          'topup': '',
+          'place': '',
+          ...json,
+        });
         if (fresh.total > (_saved[key]?.total ?? fresh.total)) {
           _topupUntil.remove(key);
         }

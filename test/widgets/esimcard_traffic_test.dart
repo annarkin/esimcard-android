@@ -9,8 +9,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:nlpa2/models/euicc_profile.dart';
 import 'package:nlpa2/services/esim_traffic_service.dart';
 import 'package:nlpa2/services/local_notification_service.dart';
+import 'package:nlpa2/utils/esimcard_title.dart';
 import 'package:nlpa2/widgets/esimcard_traffic_strip.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -776,5 +778,109 @@ void main() {
     await updated.refreshIfStale(_iccid);
     expect(updated.traffic(_iccid)!.topup, page);
     expect(asked, hasLength(2));
+  });
+
+  EuiccProfile profile({String? nickname}) => EuiccProfile(
+    iccid: _iccid,
+    name: 'Supplier name',
+    nickname: nickname,
+    enabled: true,
+  );
+
+  Future<(String, String)> titles(
+    WidgetTester tester,
+    EuiccProfile p, {
+    String language = 'ru',
+  }) async {
+    late (String, String) result;
+    await tester.pumpWidget(
+      Localizations(
+        key: UniqueKey(),
+        locale: Locale(language),
+        delegates: const [DefaultWidgetsLocalizations.delegate],
+        child: Builder(
+          builder: (context) {
+            result = (
+              EsimCardTitle.card(context, p),
+              EsimCardTitle.of(context, p),
+            );
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return result;
+  }
+
+  testWidgets('country and volume instead of the supplier name', (
+    tester,
+  ) async {
+    const old = ('Supplier name', 'Supplier name');
+    const mb = 1048576;
+    expect(await titles(tester, profile()), old);
+    for (final (extra, title) in [
+      ({'place': 'Турция', 'total': _gb}, 'Турция, 1 ГБ'),
+      ({'place': 'Турция', 'total': 500 * mb}, 'Турция, 500 МБ'),
+      ({'place': 'Турция', 'total': 3 * _gb}, 'Турция, 3 ГБ'),
+      (
+        {'place': 'Китай', 'daily': true, 'perDay': 500 * mb},
+        'Китай, 500 МБ в день',
+      ),
+      ({'place': 'Китай', 'daily': true, 'perDay': 0}, 'Китай'),
+    ]) {
+      reply = () => {..._answer('active', left: 100 * mb), ...extra};
+      await EsimTrafficService.instance.load(_iccid);
+      expect(await titles(tester, profile()), (title, title));
+      // The name given by the person wins.
+      expect(await titles(tester, profile(nickname: 'Отпуск')), (
+        'Отпуск',
+        'Отпуск',
+      ));
+      expect(await titles(tester, profile(), language: 'en'), old);
+    }
+    reply = () => {..._answer('active'), 'place': ''};
+    await EsimTrafficService.instance.load(_iccid);
+    expect(await titles(tester, profile()), old);
+  });
+
+  testWidgets('the reminder has the same name as the card', (tester) async {
+    phone(tester);
+    reply = () => {..._answer('active', left: 4 * _gb), 'place': 'Турция'};
+    await show(tester);
+    await tester.tap(find.text('Остаток трафика'));
+    await tester.pumpAndSettle();
+    expect(reminders.scheduled.values.single.$2, contains('eSIM Турция, 5 ГБ '));
+  });
+
+  test('the name is saved, an answer without it is asked again', () async {
+    reply = () => {
+      ..._answer('active'),
+      'apn': 'internet',
+      'place': 'Турция',
+    };
+    await EsimTrafficService.instance.load(_iccid);
+    final next = service();
+    await next.restore();
+    expect(next.traffic(_iccid)!.title, 'Турция, 5 ГБ');
+    await next.refreshIfStale(_iccid);
+    expect(asked, hasLength(1));
+
+    SharedPreferences.setMockInitialValues({
+      'esimcard_traffic': jsonEncode({
+        _iccid: {
+          ..._answer('active'),
+          'apn': 'internet',
+          'topup': '',
+          'fetchedAt': DateTime.now().toUtc().toIso8601String(),
+        },
+      }),
+    });
+    final updated = service();
+    await updated.restore();
+    expect(updated.traffic(_iccid)!.title, isNull);
+    await updated.refreshIfStale(_iccid);
+    expect(asked, hasLength(2));
+    expect(updated.traffic(_iccid)!.title, 'Турция, 5 ГБ');
   });
 }

@@ -28,6 +28,7 @@ import '../logic/profile_manager.dart';
 import '../logic/profile_state_transition.dart';
 import '../utils/apdu_exception.dart';
 import '../utils/profile_tag_utils.dart';
+import '../utils/esimcard_title.dart';
 import '../utils/profile_redaction.dart';
 import '../services/profile_metadata_service.dart';
 import '../services/tag_notification_service.dart';
@@ -2516,7 +2517,7 @@ class _ProfilesScreenState extends State<ProfilesScreen>
                 enable ? l10n.seHalSwitchTitle : l10n.seHalDisableTitle,
               ),
               content: Text(
-                '${p.displayName}\nICCID: ${p.iccid}\n\n${enable ? l10n.seHalEnableWarning : l10n.seHalDisableWarning}',
+                '${EsimCardTitle.of(context, p)}\nICCID: ${p.iccid}\n\n${enable ? l10n.seHalEnableWarning : l10n.seHalDisableWarning}',
               ),
               actions: [
                 TextButton(
@@ -3167,7 +3168,7 @@ class _ProfilesScreenState extends State<ProfilesScreen>
       title: AppLocalizations.of(context)!.deleteProfile,
       message: AppLocalizations.of(
         context,
-      )!.deleteProfileConfirmation(p.displayName),
+      )!.deleteProfileConfirmation(EsimCardTitle.of(context, p)),
       confirmLabel: AppLocalizations.of(context)!.delete,
       isDestructive: true,
     );
@@ -3179,7 +3180,7 @@ class _ProfilesScreenState extends State<ProfilesScreen>
       title: AppLocalizations.of(context)!.deleteProfile,
       message: AppLocalizations.of(
         context,
-      )!.deleteProfileConfirmation(p.displayName),
+      )!.deleteProfileConfirmation(EsimCardTitle.of(context, p)),
       confirmLabel: AppLocalizations.of(context)!.delete,
       isDestructive: true,
       swapButtons: true,
@@ -3332,7 +3333,7 @@ class _ProfilesScreenState extends State<ProfilesScreen>
     final result = await AdaptiveContextMenu.show<String>(
       context: context,
       anchorKey: anchorKey,
-      title: profile.displayName,
+      title: EsimCardTitle.of(context, profile),
       items: [
         if (hasUsage)
           AdaptiveContextMenuItem(
