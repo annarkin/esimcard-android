@@ -2,16 +2,18 @@
    Товар в каталоге = 1 день (артикул …-1D), количество в корзине = число дней одной eSIM.
    Скидка за срок: товары …-1D10, …-1D20, …-1D30 (от 10, 20, 30 дней) со своей ценой дня. */
 (function () {
-  // На странице страны: <script src="…/days.js" data-country="Китай">. Раздел «Безлимит*» заменяется,
-  // только когда каталог ответил, иначе остаются прежние карточки.
+  // Подключается один раз в подвале сайта, на страницах стран (#ecc). Страну и флаг берёт из настроек страницы (CFG).
+  // Раздел «Безлимит*» заменяется, только когда каталог ответил, иначе остаются прежние карточки.
   var me = document.currentScript, page = document.getElementById('ecc');
-  var box = document.getElementById('ecdays'), inPage = false;
+  if (page && page.classList.contains('ec-new')) return;
+  var box = document.getElementById('ecdays'), inPage = false, cfg = [];
+  if (page) for (var k = 0; k < document.scripts.length && !cfg[1]; k++) cfg = /var CFG=\{name:'([^']+)'(?:[^}]*?flag:'(\w+)')?/.exec(document.scripts[k].text) || [];
   if (!box) {
     if (!page || !page.querySelector('.js-grid2')) return;
     inPage = true; box = document.createElement('div'); box.id = 'ecdays'; page.classList.add('ec-new');
   }
   var PART = '495313929617', MAX = 30, QUICK = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30], TIERS = [30, 20, 10], DAY = /-1D(10|20|30)?$/;
-  var country = box.getAttribute('data-country') || me && me.getAttribute('data-country') || '', items = [], cur = 0, days = 5;
+  var country = box.getAttribute('data-country') || me && me.getAttribute('data-country') || cfg[1] || '', items = [], cur = 0, days = 5;
 
   var css = document.createElement('style');
   css.textContent = [
@@ -58,13 +60,13 @@
   if (inPage) {
     document.documentElement.classList.add('ec-new-page');
     // Строка «до 5G · только интернет» в каждой карточке; страница может перерисовать карточки — тогда добавляем снова
-    var packs = page.querySelector('.js-grid');
+    var packs = page.querySelector('.js-grid'), net = 'до 5G';
     var addMeta = function () {
       packs.querySelectorAll('.ecc__card').forEach(function (c) {
         var top = c.querySelector('.ecc__top');
         if (!top || c.querySelector('.ec-m')) return;
         var m = document.createElement('div'); m.className = 'ec-m';
-        m.innerHTML = '<span>до 5G</span><span>только интернет</span>';
+        m.innerHTML = '<span>' + net + '</span><span>только интернет</span>';
         top.after(m);
       });
     };
@@ -156,7 +158,8 @@
     var all = (j.products || []).map(function (p) {
       var a = String(p.title).split('·').map(function (x) { return x.trim(); }), m = /([\d.,]+)\s*(МБ|ГБ)/.exec(a[1] || '') || [], s = /скорости до ([\d,]+) Мбит/.exec(p.text || ''), img = '';
       try { img = JSON.parse(p.gallery)[0].img; } catch (e) {}
-      return { country: a[0], limit: m[1] + ' ' + m[2], mb: parseFloat(String(m[1]).replace(',', '.')) * (m[2] === 'ГБ' ? 1000 : 1), price: parseFloat(p.price), sku: String(p.sku), uid: String(p.uid), title: p.title, img: img, speed: s ? s[1] : '' };
+      if (!img && cfg[2]) img = 'https://flagcdn.com/w1280/' + cfg[2] + '.png';
+      return { country: a[0], limit: m[1] + ' ' + m[2], mb: parseFloat(String(m[1]).replace(',', '.')) * (m[2] === 'ГБ' ? 1000 : 1), price: parseFloat(p.price), sku: String(p.sku), uid: String(p.uid), title: p.title, img: img, speed: s ? s[1] : '', g5: /5G/.test(p.text || '') };
     }).filter(function (x) { return x.country === country && x.mb && x.price > 0 && x.speed && DAY.test(x.sku); });
     items = all.filter(function (x) { return /-1D$/.test(x.sku); }).sort(function (x, y) { return x.mb - y.mb; });
     items.forEach(function (x) { x.tiers = {}; all.forEach(function (t) { if (t !== x && t.sku.replace(DAY, '-1D') === x.sku && t.price < x.price) x.tiers[t.sku.slice(-2)] = t; }); });
@@ -166,6 +169,8 @@
       var g = page.querySelector('.js-grid2'), h = document.createElement('div');
       h.className = 'ecc__sep'; h.style.marginTop = '22px'; h.textContent = 'Безлимит*';
       g.after(h, box); page.classList.add('ec-dayson');
+      // Где у поставщика только 4G, так и пишем
+      if (!items.some(function (x) { return x.g5; })) { net = '4G'; page.querySelectorAll('.js-grid .ec-m span:first-child').forEach(function (e) { e.textContent = net; }); }
     }
     draw(); watch();
   }).catch(fail);
