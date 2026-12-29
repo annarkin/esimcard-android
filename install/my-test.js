@@ -56,8 +56,9 @@
     '#ecmy .id.in-box{padding:0!important}',
     '#ecmy .id{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px}#ecmy .id p{margin:0;font-size:14px}#ecmy .id .code{font-size:13.5px;letter-spacing:-.1px}#ecmy .id .btn{width:auto;min-height:44px;font-size:14px;padding:8px 10px;flex:none}',
     '#ecmy .opt{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 10px;padding:12px 14px;border:1.5px solid #d9e8f1;border-radius:14px;background:#fff;color:#0f2433;text-align:left;font-size:17px;line-height:1.3;cursor:pointer}',
-    '#ecmy .opt:before{content:"";flex:none;width:20px;height:20px;border:2px solid #a9c4d3;border-radius:50%}#ecmy .opt[aria-checked=true]{border-color:#007cc2;background:#eaf7ff}#ecmy .opt[aria-checked=true]:before{border:6px solid #007cc2}',
+    '#ecmy .opt:before{content:"";box-sizing:border-box;flex:none;width:20px;height:20px;border:2px solid #a9c4d3;border-radius:50%}#ecmy .opt[aria-checked=true]{border-color:#007cc2;background:#eaf7ff}#ecmy .opt[aria-checked=true]:before{border:6px solid #007cc2}',
     '#ecmy .opt:focus-visible{outline:3px solid #7fccf5;outline-offset:2px}#ecmy .opt small{display:block;font-size:14px;color:#567080}#ecmy .opt b{margin-left:auto;font-weight:600;white-space:nowrap}',
+    '#t-footer .t-rec:not(:has(.t706)){display:none!important}.t706__carticon{display:none!important}', // от подвала нужна только корзина
     '#ecmy .foot{text-align:center;font-size:14px;margin:20px 0 0}#ecmy .foot a{color:#007cc2;font-weight:600}'
   ].join('\n');
   document.head.appendChild(css);
