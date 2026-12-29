@@ -68,8 +68,12 @@
     var p = items[cur];
     if (typeof window.tcart__addProduct !== 'function') { alert('Корзина ещё загружается. Попробуйте через пару секунд.'); return; }
     // Тот же тариф уже в корзине: меняем число дней, а не складываем
+    // Сразу сохраняем: при добавлении Tilda перечитывает корзину из памяти браузера
     window.tcart.products = cart().filter(function (x) { return x.sku !== p.sku; });
+    sync();
     window.tcart__addProduct({ name: p.title, price: p.price, quantity: days, sku: p.sku, uid: p.uid, img: p.img, inv: 9999 });
+    // Дней ровно столько, сколько выбрано
+    cart().forEach(function (x) { if (x.sku === p.sku && +x.quantity !== days) { x.quantity = days; x.amount = p.price * days; sync(); redraw(); } });
     watch();
     if (window.tcart__reDrawCartIcon) window.tcart__reDrawCartIcon();
     if (window.tcart__openCart) window.tcart__openCart();
