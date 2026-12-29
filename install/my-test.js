@@ -180,6 +180,13 @@
     c.products = [];
     try { if (window.tcart__updateTotalProductsinCartObj) window.tcart__updateTotalProductsinCartObj(); if (window.tcart__saveLocalObj) window.tcart__saveLocalObj(); } catch (e) {}
   }
+  // Надписи корзины: на этой странице в ней бывает только пополнение
+  function cartTexts() {
+    var w = document.querySelector('.t706'); if (!w) return;
+    var h = w.querySelector('.t706__cartwin-heading'); if (h) h.textContent = 'Пополнение вашей eSIM';
+    var e = w.querySelector('input[name=Email]'), g = e && e.closest('.t-input-group'), l = g && g.querySelector('.t-input-title');
+    if (l) l.textContent = 'Email для чека и письма о пополнении';
+  }
   var inCart = false;
   function topPay() {
     var x = top.items[top.sel];
@@ -187,7 +194,9 @@
     dropCart(); // в корзине только пополнение
     window.tcart__addProduct({ name: x.title, price: x.price, quantity: 1, sku: x.sku, uid: x.uid, img: x.img, inv: 1 });
     inCart = true;
+    cartTexts();
     if (window.tcart__openCart) window.tcart__openCart();
+    setTimeout(cartTexts, 400);
   }
   // Ушли со страницы: пополнение не должно остаться в корзине сайта, там оно стало бы покупкой новой eSIM
   window.addEventListener('pagehide', function () { if (inCart) { dropCart(); inCart = false; } });
