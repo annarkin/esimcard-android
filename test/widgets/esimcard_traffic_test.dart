@@ -701,13 +701,28 @@ void main() {
     await save(tester, '33-topup-used-large-font');
   });
 
+  testWidgets('daily plan is extended', (tester) async {
+    phone(tester);
+    reply = () => {
+      ..._answer('active', left: 4 * _gb, daily: true),
+      'topup': page,
+    };
+    await show(tester, enabled: true);
+    await tester.tap(find.text('Остаток трафика'));
+    await tester.pumpAndSettle();
+    expect(find.text('Продлить'), findsOneWidget);
+    expect(find.text('Пополнить'), findsNothing);
+    expect(find.text('Купить ещё'), findsNothing);
+    await save(tester, '34-extend-daily');
+  });
+
   testWidgets('no top-up: no link, daily, ended, waiting, other site', (
     tester,
   ) async {
     phone(tester);
     for (final (state, daily, link) in [
       ('active', false, null),
-      ('active', true, page),
+      ('active', true, null),
       ('expired', false, page),
       ('installed', false, page),
       ('used', false, 'https://example.com/my-esim#1'),
@@ -723,6 +738,7 @@ void main() {
       await tester.tap(find.text('Остаток трафика'));
       await tester.pumpAndSettle();
       expect(find.text('Пополнить'), findsNothing, reason: '$state $daily');
+      expect(find.text('Продлить'), findsNothing, reason: '$state $daily');
     }
   });
 

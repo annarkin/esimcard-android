@@ -724,14 +724,21 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
 
   /// Opens the page of this eSIM on the site: the amount and the payment are
   /// there. Agreed with Anton 29.12.2026.
+  /// A plan with a daily limit gets more days, not gigabytes.
   Widget _topup(
     ThemeData theme,
     Uri page, {
     required EdgeInsetsGeometry padding,
-  }) => _link(theme, _ru ? 'Пополнить' : 'Top up', () {
-    _service.topupOpened(widget.iccid);
-    launchUrl(page, mode: LaunchMode.externalApplication);
-  }, padding: padding);
+  }) {
+    final daily = _service.traffic(widget.iccid)?.daily ?? false;
+    final text = daily
+        ? (_ru ? 'Продлить' : 'Extend')
+        : (_ru ? 'Пополнить' : 'Top up');
+    return _link(theme, text, () {
+      _service.topupOpened(widget.iccid);
+      launchUrl(page, mode: LaunchMode.externalApplication);
+    }, padding: padding);
+  }
 
   /// Tappable text without any outline or pressed background.
   Widget _plain({required VoidCallback? onTap, required Widget child}) =>
