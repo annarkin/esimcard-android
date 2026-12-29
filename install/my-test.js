@@ -164,9 +164,13 @@
       }).filter(function (p) { return p.gb && p.days && p.price > 0 && !p.daily && can[p.gb + '|' + p.days]; })
         .sort(function (x, y) { return x.price - y.price; });
       if (!list.length) return;
-      top.items = list;
-      list.forEach(function (x, i) { if (x.gb === 5) top.sel = i; });
-      topDraw();
+      function show() {
+        if (top.key !== t || !document.querySelector('.t706')) return; // корзины на странице нет — остаётся «Купить ещё»
+        top.items = list;
+        list.forEach(function (x, i) { if (x.gb === 5) top.sel = i; });
+        topDraw();
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
     }).catch(function () {});
   }
   // Перед переходом в банк сообщаем серверу номер заказа и чью eSIM он пополняет.
