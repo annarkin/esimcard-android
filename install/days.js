@@ -7,7 +7,7 @@
   var box = document.getElementById('ecdays'), inPage = false;
   if (!box) {
     if (!page || !page.querySelector('.js-grid2')) return;
-    inPage = true; box = document.createElement('div'); box.id = 'ecdays';
+    inPage = true; box = document.createElement('div'); box.id = 'ecdays'; page.classList.add('ec-new');
   }
   var PART = '495313929617', MAX = 30, QUICK = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 30];
   var country = box.getAttribute('data-country') || me && me.getAttribute('data-country') || '', items = [], cur = 0, days = 5;
@@ -31,10 +31,26 @@
     '@container (max-width:290px){#ecdays .st{gap:5px;font-size:14px}#ecdays .st button{width:40px;height:40px}#ecdays .n{min-width:56px;font-size:15px}}',
     '@container (min-width:400px){#ecdays .g{grid-template-columns:repeat(3,minmax(0,1fr))}}',
     '@container (min-width:560px){#ecdays .bx{padding:22px}#ecdays .co{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:24px}#ecdays .t{margin:0;padding:18px;align-self:start}#ecdays .dd{gap:8px}}',
+    // Страница страны: пакеты по 6 в ряд (телефон — по 2), «Купить» на каждом, фильтра нет
+    '#ecc.ec-new .ecc__filters,#ecc.ec-new .js-grid .ecc__radio,#ecc.ec-new .js-grid .ecc__meta{display:none}#ecc.ec-new .ecc__main{grid-template-columns:minmax(0,1fr)}html.ec-new-page .cnhk{padding-left:20px}',
+    '#ecc.ec-new .js-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}',
+    '#ecc.ec-new .js-grid .ecc__card{display:block;position:relative;min-width:0;padding:14px;border-color:#d6ebf5;background:#fff;box-shadow:none;transform:none;cursor:default}',
+    '#ecc.ec-new .js-grid .ecc__body{display:block}#ecc.ec-new .js-grid .ecc__top{display:block}#ecc.ec-new .js-grid .ecc__vol{font-size:22px;line-height:1.2}#ecc.ec-new .js-grid .ecc__vol small{display:block;margin:4px 0 0;font-size:14px}',
+    '#ecc.ec-new .js-grid .ecc__price{display:block;margin-top:12px;text-align:left}#ecc.ec-new .js-grid .ecc__sum{font-size:21px;line-height:1.2;color:#0f3b4d}#ecc.ec-new .js-grid .ecc__pgb{margin-top:2px;font-size:13px}',
+    '#ecc.ec-new .js-grid .ecc__buy{display:block;width:100%;min-height:42px;margin:12px 0 0;padding:0;border-radius:12px;background:#eaf6fc;box-shadow:none;color:#05658a;font-size:15px;text-align:center}',
+    '#ecc.ec-new .js-grid .ecc__buy:hover,#ecc.ec-new .js-grid .ecc__buy:focus-visible{background:linear-gradient(120deg,#05658a,#1e91be);color:#fff}',
+    '#ecc.ec-new .js-grid .ecc__badge{position:absolute;top:14px;right:10px;margin:0}#ecc.ec-new .ec-note{margin:12px 0 0;color:#5c8294;font-size:14px}',
+    '@media(min-width:640px){#ecc.ec-new .js-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1080px){#ecc.ec-new .js-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}',
+    '@container (min-width:900px){#ecdays .g{grid-template-columns:repeat(6,minmax(0,1fr));margin-bottom:18px}#ecdays .dd{grid-template-columns:repeat(12,minmax(0,1fr))}}',
     '.ec-dayson .js-sep2,.ec-dayson .js-grid2,.ec-dayson .ecc__foot{display:none!important}',
     '.ec-days .t706__product-quantity:after{content:" " attr(data-unit)}'
   ].join('');
   document.head.appendChild(css);
+  if (inPage) {
+    document.documentElement.classList.add('ec-new-page');
+    var note = document.createElement('p'); note.className = 'ec-note'; note.textContent = 'Все пакеты: до 5G, только интернет.';
+    var packs = page.querySelector('.js-grid'); if (packs) packs.after(note);
+  }
 
   function unit(n) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'день' : a > 1 && a < 5 && (b < 12 || b > 14) ? 'дня' : 'дней'; }
   function money(n) { return Math.round(n).toLocaleString('ru-RU') + ' ₽'; }
