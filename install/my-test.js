@@ -59,7 +59,7 @@
     '#ecmy .opt{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 10px;padding:12px 14px;border:1.5px solid #d9e8f1;border-radius:14px;background:#fff;color:#0f2433;text-align:left;font-size:17px;line-height:1.3;cursor:pointer}',
     '#ecmy .opt:before{content:"";box-sizing:border-box;flex:none;width:20px;height:20px;border:2px solid #a9c4d3;border-radius:50%}#ecmy .opt[aria-checked=true]{border-color:#007cc2;background:#eaf7ff}#ecmy .opt[aria-checked=true]:before{border:6px solid #007cc2}',
     '#ecmy .opt:focus-visible{outline:3px solid #7fccf5;outline-offset:2px}#ecmy .opt small{display:block;font-size:14px;color:#567080}#ecmy .opt b{margin-left:auto;font-weight:600;white-space:nowrap}',
-    '#t-footer .t-rec:not(:has(.t706)){display:none!important}.t706__carticon{display:none!important}', // от подвала нужна только корзина
+    '#t-footer .t-rec:not(:has(.t706)){display:none!important}.t706__carticon,.t706__product-plusminus{display:none!important}', // от подвала нужна только корзина
     '#ecmy .foot{text-align:center;font-size:14px;margin:20px 0 0}#ecmy .foot a{color:#007cc2;font-weight:600}'
   ].join('\n');
   document.head.appendChild(css);
@@ -207,12 +207,16 @@
     c.products = [];
     try { if (window.tcart__updateTotalProductsinCartObj) window.tcart__updateTotalProductsinCartObj(); if (window.tcart__saveLocalObj) window.tcart__saveLocalObj(); } catch (e) {}
   }
-  // Надписи корзины: на этой странице в ней бывает только пополнение
+  // Окно пополнения: свои надписи. На остальных страницах сайта корзина остаётся обычной.
   function cartTexts() {
-    var w = document.querySelector('.t706'); if (!w) return;
-    var h = w.querySelector('.t706__cartwin-heading'); if (h) h.textContent = 'Пополнение вашей eSIM';
-    var e = w.querySelector('input[name=Email]'), g = e && e.closest('.t-input-group'), l = g && g.querySelector('.t-input-title');
-    if (l) l.textContent = 'Email для чека и письма о пополнении';
+    var w = document.querySelector('.t706'); if (!w || !want) return;
+    function put(e, t) { if (e && e.textContent !== t) e.textContent = t; }
+    put(w.querySelector('.t706__cartwin-heading'), 'Пополнение вашей eSIM');
+    put(w.querySelector('.t706__product-title'), want.name); // вместе с названием уходит строка с артикулом
+    var l = w.querySelector('.t-input-group_em .t-input-title'), t = 'Email для чека и письма о пополнении';
+    if (l) { l.setAttribute('data-orig', t); put(l, t); } // data-orig: иначе скрипт подвала вернёт обычную подпись
+    var list = w.querySelector('.t706__cartwin-products');
+    if (list && !list.ecTop && window.MutationObserver) { list.ecTop = true; new MutationObserver(cartTexts).observe(list, { childList: true, subtree: true }); }
   }
   var inCart = false, want = null;
   function topPay() {
@@ -220,7 +224,8 @@
     if (typeof window.tcart__addProduct !== 'function' || !guard()) { alert('Корзина ещё загружается. Попробуйте через пару секунд.'); return; }
     dropCart(); // в корзине только пополнение
     window.tcart__addProduct({ name: x.title, price: x.price, quantity: 1, sku: x.sku, uid: x.uid, img: x.img, inv: 1 });
-    inCart = true; want = { token: token, sku: x.sku };
+    inCart = true;
+    want = { token: token, sku: x.sku, name: 'Пополнение: ' + String(x.title).split('·')[0].trim() + ', +' + num(x.gb) + ' ГБ и ещё ' + plural(x.days, 'день', 'дня', 'дней') };
     cartTexts();
     if (window.tcart__openCart) window.tcart__openCart();
     setTimeout(cartTexts, 400);
