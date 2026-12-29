@@ -14,20 +14,24 @@
 
   var css = document.createElement('style');
   css.textContent = [
-    '#ecdays{max-width:520px;margin:0 auto;font-family:TildaSans,Arial,sans-serif;color:#0b2f40;font-size:16px;line-height:1.45}',
-    '#ecdays *{box-sizing:border-box}#ecdays .bx{background:#fff;border:1.5px solid #d3e8f3;border-radius:22px;padding:22px 20px}',
-    '#ecdays h2{margin:0 0 4px;font-size:24px;line-height:1.25;font-weight:700}#ecdays .m{color:#567080;font-size:15px;margin:0}',
-    '#ecdays .l{font-weight:600;margin:20px 0 10px}#ecdays .ch{gap:8px}',
-    '#ecdays .ch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#ecdays .dd{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#ecdays .o{padding:8px 0;text-align:center}',
-    '#ecc #ecdays{max-width:none}#ecc #ecdays .bx{padding:2px 16px 18px}.ec-dayson .js-sep2,.ec-dayson .js-grid2,.ec-dayson .ecc__foot{display:none!important}',
+    '#ecdays{max-width:760px;margin:0 auto;container-type:inline-size;font-family:TildaSans,Arial,sans-serif;color:#0f3b4d;font-size:16px;line-height:1.4}',
+    '#ecc #ecdays{max-width:none}#ecdays *{box-sizing:border-box}#ecdays .bx{background:#fff;border:2px solid #d6ebf5;border-radius:20px;padding:18px 16px}',
+    '#ecdays h2{margin:0 0 4px;font-size:24px;line-height:1.25;font-weight:700}#ecdays .m{color:#5c8294;font-size:15px;margin:0}#ecdays h2+.m{margin-bottom:18px}',
+    '#ecdays .l{font-weight:600;margin:0 0 10px}#ecdays .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:22px}',
     '#ecdays button{font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}',
-    '#ecdays .o{min-height:44px;padding:8px 14px;border:1.5px solid #d3e8f3;border-radius:13px;background:#fff;color:#0b2f40}',
-    '#ecdays .o[aria-checked=true]{border-color:#1b85b5;background:#eaf6fc;font-weight:600}',
-    '#ecdays .st{display:flex;align-items:center;gap:12px;margin-top:14px}#ecdays .st button{flex:none;width:44px;height:44px;padding:0;border:1.5px solid #a9d3e8;border-radius:50%;background:#fff;color:#0f6c98;font-size:22px;line-height:1}',
-    '#ecdays .st button[disabled]{opacity:.35;cursor:default}#ecdays .n{min-width:92px;text-align:center;font-size:18px;font-weight:600}',
-    '#ecdays .t{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-top:1px solid #d3e8f3;margin-top:20px;padding-top:16px}#ecdays .s{font-size:28px;font-weight:700;white-space:nowrap}',
-    '#ecdays .go{width:100%;min-height:54px;margin-top:16px;border:0;border-radius:16px;background:#0f6c98;color:#fff;font-size:18px;font-weight:600}',
-    '#ecdays .f{margin:14px 0 0;color:#567080;font-size:14px}#ecdays button:focus-visible{outline:3px solid #7fc4e6;outline-offset:2px}',
+    '#ecdays .o{min-height:44px;padding:9px 12px;border:1.5px solid #d6ebf5;border-radius:14px;background:#fff;color:#0f3b4d;text-align:left;font-weight:600;line-height:1.3}',
+    '#ecdays .o small{display:block;color:#5c8294;font-size:14px;font-weight:400}#ecdays .o[aria-checked=true]{border-color:#1e91be;background:#eaf6fc}',
+    '#ecdays .dd{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#ecdays .dd .o{padding:0;text-align:center;font-weight:400;border-radius:12px}#ecdays .dd .o[aria-checked=true]{font-weight:700}',
+    '#ecdays .st{display:flex;align-items:center;gap:8px;margin-top:14px;white-space:nowrap;color:#5c8294;font-size:15px}#ecdays .st button{flex:none;width:44px;height:44px;padding:0;border:1.5px solid #a9d3e8;border-radius:50%;background:#fff;color:#05658a;font-size:22px;line-height:1}',
+    '#ecdays .st button[disabled]{opacity:.35;cursor:default}#ecdays .n{min-width:62px;text-align:center;color:#0f3b4d;font-size:16px;font-weight:600}',
+    '#ecdays .t{display:flex;flex-direction:column;margin-top:20px;padding:16px;border-radius:16px;background:#f3fafd}#ecdays .y{font-size:18px;font-weight:600;margin:2px 0 12px}',
+    '#ecdays .s{font-size:32px;line-height:1.2;font-weight:700;white-space:nowrap;margin:2px 0 16px}',
+    '#ecdays .go{width:100%;min-height:50px;margin-top:auto;border:0;border-radius:14px;background:linear-gradient(120deg,#05658a,#1e91be);color:#fff;font-size:17px;font-weight:700}',
+    '#ecdays .f{margin:16px 0 0;color:#5c8294;font-size:14px}#ecdays button:focus-visible{outline:3px solid #7fc4e6;outline-offset:2px}',
+    '@container (max-width:290px){#ecdays .st{gap:5px;font-size:14px}#ecdays .st button{width:40px;height:40px}#ecdays .n{min-width:56px;font-size:15px}}',
+    '@container (min-width:400px){#ecdays .g{grid-template-columns:repeat(3,minmax(0,1fr))}}',
+    '@container (min-width:560px){#ecdays .bx{padding:22px}#ecdays .co{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:24px}#ecdays .t{margin:0;padding:18px;align-self:start}#ecdays .dd{gap:8px}}',
+    '.ec-dayson .js-sep2,.ec-dayson .js-grid2,.ec-dayson .ecc__foot{display:none!important}',
     '.ec-days .t706__product-quantity:after{content:" " attr(data-unit)}'
   ].join('');
   document.head.appendChild(css);
@@ -39,11 +43,11 @@
   function draw(focus) {
     var p = items[cur];
     box.innerHTML = '<div class="bx">' + (inPage ? '' : '<h2>Безлимит* · ' + country + '</h2><p class="m">Каждый день новый лимит на полной скорости</p>') +
-      '<div class="l" id="ecd1">Сколько в день</div><div class="ch" role="radiogroup" aria-labelledby="ecd1">' + items.map(function (x, i) { return opt('g', i, i === cur, x.limit); }).join('') + '</div>' +
-      '<div class="l" id="ecd2">На сколько дней</div><div class="ch dd" role="radiogroup" aria-labelledby="ecd2">' + QUICK.map(function (n) { return opt('d', n, n === days, n, n + ' ' + unit(n)); }).join('') + '</div>' +
-      '<div class="st"><button type="button" data-k="minus" aria-label="Меньше дней"' + (days <= 1 ? ' disabled' : '') + '>−</button><span class="n" aria-live="polite">' + days + ' ' + unit(days) + '</span><button type="button" data-k="plus" aria-label="Больше дней"' + (days >= MAX ? ' disabled' : '') + '>+</button></div>' +
-      '<div class="t"><span class="m">' + money(p.price) + ' в день</span><span class="s">' + money(p.price * days) + '</span></div>' +
-      '<button class="go" type="button" data-k="buy">Купить</button>' +
+      '<div class="co"><div><p class="l" id="ecd1">Сколько в день</p><div class="g" role="radiogroup" aria-labelledby="ecd1">' + items.map(function (x, i) { return opt('g', i, i === cur, x.limit + '<small>' + money(x.price) + ' в день</small>'); }).join('') + '</div>' +
+      '<p class="l" id="ecd2">На сколько дней</p><div class="dd" role="radiogroup" aria-labelledby="ecd2">' + QUICK.map(function (n) { return opt('d', n, n === days, n, n + ' ' + unit(n)); }).join('') + '</div>' +
+      '<div class="st"><span>Другой срок</span><button type="button" data-k="minus" aria-label="Меньше дней"' + (days <= 1 ? ' disabled' : '') + '>−</button><span class="n">' + days + ' ' + unit(days) + '</span><button type="button" data-k="plus" aria-label="Больше дней"' + (days >= MAX ? ' disabled' : '') + '>+</button></div></div>' +
+      '<div class="t" aria-live="polite"><p class="m">Ваш тариф</p><div class="y">' + p.limit + ' в день, ' + days + ' ' + unit(days) + '</div><p class="m">' + money(p.price) + ' × ' + days + ' ' + unit(days) + '</p><div class="s">' + money(p.price * days) + '</div>' +
+      '<button class="go" type="button" data-k="buy">Купить</button></div></div>' +
       '<p class="f">* После дневного лимита скорость снижается до ' + p.speed + ' Мбит/с, на следующий день снова полная.</p></div>';
     var e = focus && box.querySelector(focus); if (e && !e.disabled) e.focus();
   }
