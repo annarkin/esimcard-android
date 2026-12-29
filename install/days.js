@@ -1,17 +1,25 @@
 /* EsimCard: посуточные тарифы на выбор дней.
    Товар в каталоге = 1 день (артикул …-1D), количество в корзине = число дней одной eSIM. */
 (function () {
-  var box = document.getElementById('ecdays'); if (!box) return;
+  // На странице страны: <script src="…/days.js" data-country="Китай">. Раздел «Безлимит*» заменяется,
+  // только когда каталог ответил, иначе остаются прежние карточки.
+  var me = document.currentScript, page = document.getElementById('ecc');
+  var box = document.getElementById('ecdays'), inPage = false;
+  if (!box) {
+    if (!page || !page.querySelector('.js-grid2')) return;
+    inPage = true; box = document.createElement('div'); box.id = 'ecdays';
+  }
   var PART = '495313929617', MAX = 30, QUICK = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 30];
-  var country = box.getAttribute('data-country') || '', items = [], cur = 0, days = 5;
+  var country = box.getAttribute('data-country') || me && me.getAttribute('data-country') || '', items = [], cur = 0, days = 5;
 
   var css = document.createElement('style');
   css.textContent = [
     '#ecdays{max-width:520px;margin:0 auto;font-family:TildaSans,Arial,sans-serif;color:#0b2f40;font-size:16px;line-height:1.45}',
     '#ecdays *{box-sizing:border-box}#ecdays .bx{background:#fff;border:1.5px solid #d3e8f3;border-radius:22px;padding:22px 20px}',
     '#ecdays h2{margin:0 0 4px;font-size:24px;line-height:1.25;font-weight:700}#ecdays .m{color:#567080;font-size:15px;margin:0}',
-    '#ecdays .l{font-weight:600;margin:20px 0 10px}#ecdays .ch{display:flex;flex-wrap:wrap;gap:8px}',
-    '#ecdays .dd{display:grid;grid-template-columns:repeat(6,1fr)}#ecdays .dd .o{padding:8px 0;text-align:center}',
+    '#ecdays .l{font-weight:600;margin:20px 0 10px}#ecdays .ch{gap:8px}',
+    '#ecdays .ch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#ecdays .dd{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#ecdays .o{padding:8px 0;text-align:center}',
+    '#ecc #ecdays{max-width:none}#ecc #ecdays .bx{padding:2px 16px 18px}.ec-dayson .js-sep2,.ec-dayson .js-grid2,.ec-dayson .ecc__foot{display:none!important}',
     '#ecdays button{font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}',
     '#ecdays .o{min-height:44px;padding:8px 14px;border:1.5px solid #d3e8f3;border-radius:13px;background:#fff;color:#0b2f40}',
     '#ecdays .o[aria-checked=true]{border-color:#1b85b5;background:#eaf6fc;font-weight:600}',
@@ -30,7 +38,7 @@
 
   function draw(focus) {
     var p = items[cur];
-    box.innerHTML = '<div class="bx"><h2>Безлимит* · ' + country + '</h2><p class="m">Каждый день новый лимит на полной скорости</p>' +
+    box.innerHTML = '<div class="bx">' + (inPage ? '' : '<h2>Безлимит* · ' + country + '</h2><p class="m">Каждый день новый лимит на полной скорости</p>') +
       '<div class="l" id="ecd1">Сколько в день</div><div class="ch" role="radiogroup" aria-labelledby="ecd1">' + items.map(function (x, i) { return opt('g', i, i === cur, x.limit); }).join('') + '</div>' +
       '<div class="l" id="ecd2">На сколько дней</div><div class="ch dd" role="radiogroup" aria-labelledby="ecd2">' + QUICK.map(function (n) { return opt('d', n, n === days, n, n + ' ' + unit(n)); }).join('') + '</div>' +
       '<div class="st"><button type="button" data-k="minus" aria-label="Меньше дней"' + (days <= 1 ? ' disabled' : '') + '>−</button><span class="n" aria-live="polite">' + days + ' ' + unit(days) + '</span><button type="button" data-k="plus" aria-label="Больше дней"' + (days >= MAX ? ' disabled' : '') + '>+</button></div>' +
@@ -40,6 +48,7 @@
     var e = focus && box.querySelector(focus); if (e && !e.disabled) e.focus();
   }
 
+  function fail() { if (!inPage) box.textContent = 'Не удалось загрузить тарифы. Обновите страницу.'; }
   function cart() { return window.tcart && window.tcart.products || []; }
   function sync() {
     try { window.tcart__updateTotalProductsinCartObj(); window.tcart__saveLocalObj(); } catch (e) {}
@@ -97,8 +106,13 @@
       try { img = JSON.parse(p.gallery)[0].img; } catch (e) {}
       return { country: a[0], limit: m[1] + ' ' + m[2], mb: parseFloat(String(m[1]).replace(',', '.')) * (m[2] === 'ГБ' ? 1000 : 1), price: parseFloat(p.price), sku: String(p.sku), uid: String(p.uid), title: p.title, img: img, speed: s ? s[1] : '' };
     }).filter(function (x) { return x.country === country && x.mb && x.price > 0 && x.speed && /-1D$/.test(x.sku); }).sort(function (x, y) { return x.mb - y.mb; });
-    if (!items.length) { box.textContent = 'Не удалось загрузить тарифы. Обновите страницу.'; return; }
+    if (!items.length) return fail();
     items.forEach(function (x, i) { if (x.mb === 2000) cur = i; });
+    if (inPage) {
+      var g = page.querySelector('.js-grid2'), h = document.createElement('div');
+      h.className = 'ecc__sep'; h.style.marginTop = '22px'; h.textContent = 'Безлимит*';
+      g.after(h, box); page.classList.add('ec-dayson');
+    }
     draw(); watch();
-  }).catch(function () { box.textContent = 'Не удалось загрузить тарифы. Обновите страницу.'; });
+  }).catch(fail);
 })();
