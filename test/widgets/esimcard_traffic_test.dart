@@ -660,4 +660,121 @@ void main() {
     await updated.refreshIfStale(_iccid);
     expect(asked, hasLength(2));
   });
+
+  const page = 'https://esimcard.ru/my-esim#0123456789abcdefghijkl';
+
+  testWidgets('top up the same eSIM: enough, low, used up', (tester) async {
+    phone(tester);
+    for (final (state, left, shot) in [
+      ('active', (3.2 * _gb).round(), '30-topup'),
+      ('active', 750 * 1048576, '31-topup-low'),
+      ('used', 0, '32-topup-used'),
+    ]) {
+      SharedPreferences.setMockInitialValues({});
+      EsimTrafficService.instance = service();
+      reply = () => {
+        ..._answer(state, left: left),
+        'apn': 'internet',
+        'topup': page,
+      };
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, enabled: true);
+      await tester.tap(find.text('Остаток трафика'));
+      await tester.pumpAndSettle();
+      expect(find.text('Пополнить'), findsOneWidget);
+      expect(find.text('Купить ещё'), findsNothing);
+      expect(
+        find.text('нужен Wi\u2011Fi'),
+        state == 'used' ? findsOneWidget : findsNothing,
+      );
+      await save(tester, shot);
+    }
+  });
+
+  testWidgets('used up fits a narrow screen and a large font', (tester) async {
+    phone(tester);
+    reply = () => {..._answer('used', left: 0), 'topup': page};
+    await EsimTrafficService.instance.load(_iccid);
+    await show(tester, scale: 1.6, width: 288);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Пополнить'), findsOneWidget);
+    await save(tester, '33-topup-used-large-font');
+  });
+
+  testWidgets('no top-up: no link, daily, ended, waiting, other site', (
+    tester,
+  ) async {
+    phone(tester);
+    for (final (state, daily, link) in [
+      ('active', false, null),
+      ('active', true, page),
+      ('expired', false, page),
+      ('installed', false, page),
+      ('used', false, 'https://example.com/my-esim#1'),
+    ]) {
+      SharedPreferences.setMockInitialValues({});
+      EsimTrafficService.instance = service();
+      reply = () => {
+        ..._answer(state, left: _gb ~/ 2, daily: daily),
+        'topup': ?link,
+      };
+      await tester.pumpWidget(const SizedBox());
+      await show(tester);
+      await tester.tap(find.text('Остаток трафика'));
+      await tester.pumpAndSettle();
+      expect(find.text('Пополнить'), findsNothing, reason: '$state $daily');
+    }
+  });
+
+  test('foreign eSIM never gets the link', () async {
+    reply = () => {'ok': false, 'error': 'unknown', 'topup': page};
+    await EsimTrafficService.instance.load(_iccid);
+    expect(EsimTrafficService.instance.traffic(_iccid), isNull);
+    expect(EsimTrafficService.instance.isForeign(_iccid), isTrue);
+  });
+
+  test('after the top-up page the balance is asked on return', () async {
+    final s = EsimTrafficService.instance;
+    reply = () => {
+      ..._answer('active', left: _gb),
+      'apn': '',
+      'topup': page,
+    };
+    await s.load(_iccid);
+    await s.refreshIfStale(_iccid);
+    expect(asked, hasLength(1));
+
+    s.topupOpened(_iccid);
+    await s.refreshIfStale(_iccid); // not paid yet
+    expect(asked, hasLength(2));
+    reply = () => {
+      ..._answer('active', left: 2 * _gb),
+      'total': 6 * _gb,
+      'apn': '',
+      'topup': page,
+    };
+    await s.refreshIfStale(_iccid);
+    expect(s.traffic(_iccid)!.total, 6 * _gb);
+    expect(asked, hasLength(3));
+    await s.refreshIfStale(_iccid); // the new balance is here, enough
+    expect(asked, hasLength(3));
+  });
+
+  test('balance saved by 6091 is asked again to get the link', () async {
+    reply = () => {..._answer('active', left: _gb), 'apn': ''};
+    await EsimTrafficService.instance.load(_iccid);
+    final prefs = await SharedPreferences.getInstance();
+    final saved = jsonDecode(prefs.getString('esimcard_traffic')!) as Map;
+    (saved[_iccid] as Map).remove('topup');
+    await prefs.setString('esimcard_traffic', jsonEncode(saved));
+    reply = () => {
+      ..._answer('active', left: _gb),
+      'apn': '',
+      'topup': page,
+    };
+    final updated = service();
+    await updated.refreshIfStale(_iccid);
+    expect(updated.traffic(_iccid)!.topup, page);
+    expect(asked, hasLength(2));
+  });
 }
