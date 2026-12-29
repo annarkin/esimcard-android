@@ -189,8 +189,9 @@
     f.payment = function (form, next) {
       var self = this, args = arguments, el = form && form.nodeType ? form : form && form[0];
       if (!want || !inCart) return pay.apply(self, args);
-      var order = String(el && el.tildaOrderId || '');
-      (/^\d{6,14}$/.test(order) ? tell(order) : Promise.reject()).then(function () { pay.apply(self, args); }, function () {
+      // Странице номер приходит как «T202612-1240804202», серверу после оплаты — «1240804202»
+      var order = (/(?:^|-)(\d{6,14})$/.exec(String(el && el.tildaOrderId || '')) || [])[1];
+      (order ? tell(order) : Promise.reject()).then(function () { pay.apply(self, args); }, function () {
         dropCart(); inCart = false;
         alert('Не получилось начать пополнение. Деньги не списаны. Попробуйте ещё раз.');
         location.reload();
