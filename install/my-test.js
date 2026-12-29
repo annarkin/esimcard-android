@@ -15,6 +15,7 @@
   };
   var DEMO_ITEMS = [[1, 7], [3, 15], [5, 30], [10, 30], [20, 30], [50, 30]];
   var OPTS = 'https://n8n.xn--80aibmkl4ad.xn--p1ai:8443/webhook/topup-options?t=';
+  var ORDER = 'https://n8n.xn--80aibmkl4ad.xn--p1ai:8443/webhook/topup-order';
   var STORE = 'https://store.tildaapi.com/api/getproductslist/?storepartuid=';
   var PARTS = {"Китай":"395699334953","Турция":"592743348263","Таиланд":"600643061743","Грузия":"586486915473","ОАЭ":"616939656113","Армения":"569697190683","Египет":"397825714193","Казахстан":"793918511733","Азербайджан":"581970484143","Япония":"418616210393","Южная Корея":"713607595663","Индонезия":"969012032123","Узбекистан":"925549038793","Франция":"636349277873","Гонконг":"141814739133","Малайзия":"337623908763","Испания":"605623368223","Италия":"756166479263","Литва":"834086024733","Индия":"428700334083","Филиппины":"966079712883","США":"378214410793","Шри-Ланка":"393931372243","Вьетнам":"261659926403","Черногория":"623065256263","Оман":"297550069873","Греция":"901790926103","Камбоджа":"506445418263","Саудовская Аравия":"332207988813","Иордания":"269814316093","Лаос":"670970116973","Кыргызстан":"445948890443","Мексика":"325937870823","Доминикана":"135073459583","Таджикистан":"284578868343","Кипр":"462918612643","Марокко":"685912765013","Великобритания":"836750766813","Сербия":"763651675203","Танзания":"734496736733","Германия":"456940611653","Сингапур":"388650849133","Польша":"189133199773","Швеция":"999658967253","Чехия":"672858016443","Португалия":"553639292063","Австрия":"276838289823","Нидерланды":"107439014113","Болгария":"754289427383","Хорватия":"668832967763","Финляндия":"573974821033","Бельгия":"379829229313","Норвегия":"698801325023","Венгрия":"706173953023","Мальта":"223753180313","Дания":"416404429923","Исландия":"980322098083","Люксембург":"849025080443","Эстония":"141588560543","Ирландия":"562968433453","Словакия":"360838002993","Румыния":"638756132143","Словения":"622546606933","Китай, Гонконг и Макао":"112673961673","Босния и Герцеговина":"931606647217"};
   var top = { key: '', items: null, open: false, sel: 0 };
@@ -168,13 +169,38 @@
       topDraw();
     }).catch(function () {});
   }
-  // Скрытое поле заказа: какую eSIM пополнить и каким товаром. По нему сервер отличает пополнение от покупки.
-  function mark(value) {
-    var f = document.querySelector('.t706 form'); if (!f) return false;
-    var i = f.querySelector('input[name=topup]');
-    if (!i) { i = document.createElement('input'); i.type = 'hidden'; i.name = 'topup'; (f.querySelector('.t-form__inputsbox') || f).appendChild(i); }
-    i.value = value; return true;
+  // Перед переходом в банк сообщаем серверу номер заказа и чью eSIM он пополняет.
+  // Нет ответа «записал» — в банк не пускаем: без записи оплата купила бы новую eSIM.
+  function tell(order) {
+    var n = 0, w = want;
+    function once() {
+      var stop = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (stop) stop.abort(); }, 8000);
+      return fetch(ORDER, { method: 'POST', body: new URLSearchParams({ order: order, t: w.token, sku: w.sku }), signal: stop ? stop.signal : undefined })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { clearTimeout(timer); if (!d.ok || String(d.order) !== order) throw new Error('no'); })
+        .catch(function (e) { clearTimeout(timer); if (++n < 3) return once(); throw e; });
+    }
+    return once();
   }
+  function guard() {
+    var f = window.tildaForm; if (!f || typeof f.payment !== 'function') return false;
+    if (f.payment.ecTop) return true;
+    var pay = f.payment;
+    f.payment = function (form, next) {
+      var self = this, args = arguments, el = form && form.nodeType ? form : form && form[0];
+      if (!want || !inCart) return pay.apply(self, args);
+      var order = String(el && el.tildaOrderId || '');
+      (/^\d{6,14}$/.test(order) ? tell(order) : Promise.reject()).then(function () { pay.apply(self, args); }, function () {
+        dropCart(); inCart = false;
+        alert('Не получилось начать пополнение. Деньги не списаны. Попробуйте ещё раз.');
+        location.reload();
+      });
+    };
+    f.payment.ecTop = true;
+    return true;
+  }
+  // Tilda может догрузить оплату позже и заменить функцию — проверяем ещё раз прямо перед оплатой
+  document.addEventListener('tildaform:aftersuccess', function () { if (want && inCart) guard(); }, true);
   function dropCart() {
     var c = window.tcart; if (!c || !c.products) return;
     c.products = [];
@@ -187,13 +213,13 @@
     var e = w.querySelector('input[name=Email]'), g = e && e.closest('.t-input-group'), l = g && g.querySelector('.t-input-title');
     if (l) l.textContent = 'Email для чека и письма о пополнении';
   }
-  var inCart = false;
+  var inCart = false, want = null;
   function topPay() {
     var x = top.items[top.sel];
-    if (typeof window.tcart__addProduct !== 'function' || !mark(token + '|' + x.sku)) { alert('Корзина ещё загружается. Попробуйте через пару секунд.'); return; }
+    if (typeof window.tcart__addProduct !== 'function' || !guard()) { alert('Корзина ещё загружается. Попробуйте через пару секунд.'); return; }
     dropCart(); // в корзине только пополнение
     window.tcart__addProduct({ name: x.title, price: x.price, quantity: 1, sku: x.sku, uid: x.uid, img: x.img, inv: 1 });
-    inCart = true;
+    inCart = true; want = { token: token, sku: x.sku };
     cartTexts();
     if (window.tcart__openCart) window.tcart__openCart();
     setTimeout(cartTexts, 400);
