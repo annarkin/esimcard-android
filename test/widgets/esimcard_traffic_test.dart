@@ -9,8 +9,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:nlpa2/models/euicc_profile.dart';
 import 'package:nlpa2/services/esim_traffic_service.dart';
 import 'package:nlpa2/services/local_notification_service.dart';
+import 'package:nlpa2/utils/esimcard_title.dart';
 import 'package:nlpa2/widgets/esimcard_traffic_strip.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -66,7 +68,7 @@ void main() {
     client: MockClient((request) async {
       asked.add(request.body);
       if (!online) throw const SocketException('offline');
-      return http.Response(jsonEncode(reply()), 200);
+      return http.Response.bytes(utf8.encode(jsonEncode(reply())), 200);
     }),
   );
 
@@ -659,5 +661,263 @@ void main() {
     expect(asked, hasLength(2));
     await updated.refreshIfStale(_iccid);
     expect(asked, hasLength(2));
+  });
+
+  const page = 'https://esimcard.ru/my-esim#0123456789abcdefghijkl';
+
+  testWidgets('top up the same eSIM: enough, low, used up', (tester) async {
+    phone(tester);
+    for (final (state, left, shot) in [
+      ('active', (3.2 * _gb).round(), '30-topup'),
+      ('active', 750 * 1048576, '31-topup-low'),
+      ('used', 0, '32-topup-used'),
+    ]) {
+      SharedPreferences.setMockInitialValues({});
+      EsimTrafficService.instance = service();
+      reply = () => {
+        ..._answer(state, left: left),
+        'apn': 'internet',
+        'topup': page,
+      };
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, enabled: true);
+      await tester.tap(find.text('Остаток трафика'));
+      await tester.pumpAndSettle();
+      expect(find.text('Пополнить'), findsOneWidget);
+      expect(find.text('Купить ещё'), findsNothing);
+      expect(
+        find.text('нужен Wi\u2011Fi'),
+        state == 'used' ? findsOneWidget : findsNothing,
+      );
+      await save(tester, shot);
+    }
+  });
+
+  testWidgets('used up fits a narrow screen and a large font', (tester) async {
+    phone(tester);
+    reply = () => {..._answer('used', left: 0), 'topup': page};
+    await EsimTrafficService.instance.load(_iccid);
+    await show(tester, scale: 1.6, width: 288);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Пополнить'), findsOneWidget);
+    await save(tester, '33-topup-used-large-font');
+  });
+
+  testWidgets('no top-up: no link, daily, ended, waiting, other site', (
+    tester,
+  ) async {
+    phone(tester);
+    for (final (state, daily, link) in [
+      ('active', false, null),
+      ('active', true, page),
+      ('expired', false, page),
+      ('installed', false, page),
+      ('used', false, 'https://example.com/my-esim#1'),
+    ]) {
+      SharedPreferences.setMockInitialValues({});
+      EsimTrafficService.instance = service();
+      reply = () => {
+        ..._answer(state, left: _gb ~/ 2, daily: daily),
+        'topup': ?link,
+      };
+      await tester.pumpWidget(const SizedBox());
+      await show(tester);
+      await tester.tap(find.text('Остаток трафика'));
+      await tester.pumpAndSettle();
+      expect(find.text('Пополнить'), findsNothing, reason: '$state $daily');
+    }
+  });
+
+  test('foreign eSIM never gets the link', () async {
+    reply = () => {'ok': false, 'error': 'unknown', 'topup': page};
+    await EsimTrafficService.instance.load(_iccid);
+    expect(EsimTrafficService.instance.traffic(_iccid), isNull);
+    expect(EsimTrafficService.instance.isForeign(_iccid), isTrue);
+  });
+
+  test('after the top-up page the balance is asked on return', () async {
+    final s = EsimTrafficService.instance;
+    reply = () => {
+      ..._answer('active', left: _gb),
+      'apn': '',
+      'topup': page,
+    };
+    await s.load(_iccid);
+    await s.refreshIfStale(_iccid);
+    expect(asked, hasLength(1));
+
+    s.topupOpened(_iccid);
+    await s.refreshIfStale(_iccid); // not paid yet
+    expect(asked, hasLength(2));
+    reply = () => {
+      ..._answer('active', left: 2 * _gb),
+      'total': 6 * _gb,
+      'apn': '',
+      'topup': page,
+    };
+    await s.refreshIfStale(_iccid);
+    expect(s.traffic(_iccid)!.total, 6 * _gb);
+    expect(asked, hasLength(3));
+    await s.refreshIfStale(_iccid); // the new balance is here, enough
+    expect(asked, hasLength(3));
+  });
+
+  test('balance saved by 6091 is asked again to get the link', () async {
+    reply = () => {..._answer('active', left: _gb), 'apn': ''};
+    await EsimTrafficService.instance.load(_iccid);
+    final prefs = await SharedPreferences.getInstance();
+    final saved = jsonDecode(prefs.getString('esimcard_traffic')!) as Map;
+    (saved[_iccid] as Map).remove('topup');
+    await prefs.setString('esimcard_traffic', jsonEncode(saved));
+    reply = () => {
+      ..._answer('active', left: _gb),
+      'apn': '',
+      'topup': page,
+    };
+    final updated = service();
+    await updated.refreshIfStale(_iccid);
+    expect(updated.traffic(_iccid)!.topup, page);
+    expect(asked, hasLength(2));
+  });
+
+  EuiccProfile profile({String? nickname}) => EuiccProfile(
+    iccid: _iccid,
+    name: 'Supplier name',
+    nickname: nickname,
+    enabled: true,
+  );
+
+  Future<(String, String)> titles(
+    WidgetTester tester,
+    EuiccProfile p, {
+    String language = 'ru',
+  }) async {
+    late (String, String) result;
+    await tester.pumpWidget(
+      Localizations(
+        key: UniqueKey(),
+        locale: Locale(language),
+        delegates: const [DefaultWidgetsLocalizations.delegate],
+        child: Builder(
+          builder: (context) {
+            result = (
+              EsimCardTitle.card(context, p),
+              EsimCardTitle.of(context, p),
+            );
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return result;
+  }
+
+  testWidgets('country and volume instead of the supplier name', (
+    tester,
+  ) async {
+    const old = ('Supplier name', 'Supplier name');
+    const mb = 1048576;
+    expect(await titles(tester, profile()), old);
+    for (final (extra, title) in [
+      ({'place': 'Турция', 'total': _gb}, 'Турция, 1 ГБ'),
+      ({'place': 'Турция', 'total': 500 * mb}, 'Турция, 500 МБ'),
+      ({'place': 'Турция', 'total': 3 * _gb}, 'Турция, 3 ГБ'),
+      (
+        {'place': 'Китай', 'daily': true, 'perDay': 500 * mb},
+        'Китай, 500 МБ в день',
+      ),
+      ({'place': 'Китай', 'daily': true, 'perDay': 0}, 'Китай'),
+    ]) {
+      reply = () => {..._answer('active', left: 100 * mb), ...extra};
+      await EsimTrafficService.instance.load(_iccid);
+      expect(await titles(tester, profile()), (title, title));
+      // The name given by the person wins.
+      expect(await titles(tester, profile(nickname: 'Отпуск')), (
+        'Отпуск',
+        'Отпуск',
+      ));
+      expect(await titles(tester, profile(), language: 'en'), old);
+    }
+    reply = () => {..._answer('active'), 'place': ''};
+    await EsimTrafficService.instance.load(_iccid);
+    expect(await titles(tester, profile()), old);
+  });
+
+  testWidgets('the reminder has the same name as the card', (tester) async {
+    phone(tester);
+    reply = () => {..._answer('active', left: 4 * _gb), 'place': 'Турция'};
+    await show(tester);
+    await tester.tap(find.text('Остаток трафика'));
+    await tester.pumpAndSettle();
+    expect(reminders.scheduled.values.single.$2, contains('eSIM Турция, 5 ГБ '));
+  });
+
+  test('the name is saved, an answer without it is asked again', () async {
+    reply = () => {
+      ..._answer('active'),
+      'apn': 'internet',
+      'place': 'Турция',
+      'flag': 'TR',
+    };
+    await EsimTrafficService.instance.load(_iccid);
+    final next = service();
+    await next.restore();
+    expect(next.traffic(_iccid)!.title, 'Турция, 5 ГБ');
+    await next.refreshIfStale(_iccid);
+    expect(asked, hasLength(1));
+
+    SharedPreferences.setMockInitialValues({
+      'esimcard_traffic': jsonEncode({
+        _iccid: {
+          ..._answer('active'),
+          'apn': 'internet',
+          'topup': '',
+          'fetchedAt': DateTime.now().toUtc().toIso8601String(),
+        },
+      }),
+    });
+    final updated = service();
+    await updated.restore();
+    expect(updated.traffic(_iccid)!.title, isNull);
+    await updated.refreshIfStale(_iccid);
+    expect(asked, hasLength(2));
+    expect(updated.traffic(_iccid)!.title, 'Турция, 5 ГБ');
+  });
+
+  testWidgets('flag of the trip country is in the app', (tester) async {
+    expect(EsimCardTitle.flagAsset(profile()), isNull);
+    // All countries sold on 30.12.2026.
+    const sold =
+        'AE AM AT AZ BA BE BG CN CY CZ DE DK DO EE EG ES FI FR GB GE GR HK HR '
+        'HU ID IE IN IS IT JO JP KG KH KR KZ LA LK LT LU MA ME MT MX MY NL NO '
+        'OM PH PL PT RO RS SA SE SG SI SK TH TJ TR TZ US UZ VN';
+    for (final code in sold.split(' ')) {
+      expect(File('assets/flags/$code.png').existsSync(), isTrue, reason: code);
+    }
+    reply = () => {..._answer('active'), 'place': 'Таиланд', 'flag': 'TH'};
+    await EsimTrafficService.instance.load(_iccid);
+    final asset = EsimCardTitle.flagAsset(profile());
+    expect(asset, 'assets/flags/TH.png');
+    // A renamed card has the flag too.
+    expect(EsimCardTitle.flagAsset(profile(nickname: 'Отпуск')), asset);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Image.asset(asset!),
+      ),
+    );
+    await tester.runAsync(
+      () => precacheImage(
+        AssetImage(asset),
+        tester.element(find.byType(Image)),
+        onError: (e, _) => fail('$e'),
+      ),
+    );
+    for (final bad in ['', 'th', '../X', 'THA']) {
+      reply = () => {..._answer('active'), 'flag': bad};
+      await EsimTrafficService.instance.load(_iccid);
+      expect(EsimCardTitle.flagAsset(profile()), isNull, reason: bad);
+    }
   });
 }

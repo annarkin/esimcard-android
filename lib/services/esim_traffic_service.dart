@@ -23,6 +23,21 @@ class EsimTraffic {
   /// Null in answers saved before 6091: not asked yet. Empty: not known.
   final String? apn;
 
+  /// Page of this eSIM where it can be topped up. Empty: it cannot be.
+  /// Null in answers saved before 6092: not asked yet.
+  final String? topup;
+
+  /// Country of the plan in Russian, "Турция". Empty: not known.
+  /// Null in answers saved before 6092: not asked yet.
+  final String? place;
+
+  /// Country code of the trip for the flag, "TR". Empty: not known.
+  /// Null in answers saved before 6092: not asked yet.
+  final String? flag;
+
+  /// Data per day of a daily plan, 0 if not known.
+  final int perDay;
+
   const EsimTraffic({
     required this.state,
     required this.daily,
@@ -34,6 +49,10 @@ class EsimTraffic {
     this.before,
     this.updated,
     this.apn,
+    this.topup,
+    this.place,
+    this.flag,
+    this.perDay = 0,
   });
 
   factory EsimTraffic.fromJson(Map<String, dynamic> j) {
@@ -50,6 +69,10 @@ class EsimTraffic {
       updated: d('updated'),
       fetchedAt: d('fetchedAt') ?? DateTime.now(),
       apn: j['apn'] as String?,
+      topup: j['topup'] as String?,
+      place: j['place'] as String?,
+      flag: j['flag'] as String?,
+      perDay: n('perDay'),
     );
   }
 
@@ -64,6 +87,10 @@ class EsimTraffic {
     'updated': updated?.toUtc().toIso8601String(),
     'fetchedAt': fetchedAt.toUtc().toIso8601String(),
     if (apn != null) 'apn': apn,
+    if (topup != null) 'topup': topup,
+    if (place != null) 'place': place,
+    if (flag != null) 'flag': flag,
+    if (perDay > 0) 'perDay': perDay,
   };
 
   /// The saved answer can be old: the plan may have ended since then.
@@ -71,6 +98,36 @@ class EsimTraffic {
       state == 'active' && until != null && !until!.isAfter(now)
       ? 'expired'
       : state;
+
+  /// Only our own page, and only while the eSIM can still take more data.
+  Uri? topupAt(DateTime now) {
+    final link = topup ?? '';
+    return !daily &&
+            const {'active', 'used'}.contains(stateAt(now)) &&
+            (until == null || until!.isAfter(now)) &&
+            link.startsWith('https://esimcard.ru/my-esim#')
+        ? Uri.tryParse(link)
+        : null;
+  }
+
+  /// Card title: "Турция, 5 ГБ", "Китай, 500 МБ в день". Null: not known, the
+  /// name from the supplier stays. Agreed with Anton 30.12.2026.
+  String? get title {
+    final country = (place ?? '').trim();
+    if (country.isEmpty) return null;
+    if (daily) {
+      return perDay > 0 ? '$country, ${volumeRu(perDay)} в день' : country;
+    }
+    return total > 0 ? '$country, ${volumeRu(total)}' : country;
+  }
+
+  static String volumeRu(int bytes) {
+    final mb = bytes / 1048576;
+    if (mb < 1000) return '${mb.round()} МБ';
+    var gb = (mb / 1024).toStringAsFixed(1);
+    if (gb.endsWith('.0')) gb = gb.substring(0, gb.length - 2);
+    return '${gb.replaceAll('.', ',')} ГБ';
+  }
 
   bool lowAt(DateTime now) =>
       (until != null && until!.difference(now) < const Duration(days: 1)) ||
@@ -97,6 +154,7 @@ class EsimTrafficService extends ChangeNotifier {
   );
   static const Duration refreshEvery = Duration(hours: 1);
   static const Duration retryEvery = Duration(minutes: 5);
+  static const Duration topupWatch = Duration(minutes: 30);
   static const String _prefsKey = 'esimcard_traffic';
   static const String _enabledKey = 'esimcard_traffic_enabled';
   static const String _hiddenKey = 'esimcard_traffic_hidden';
@@ -113,6 +171,9 @@ class EsimTrafficService extends ChangeNotifier {
   final Set<String> _hidden = {};
   final Set<String> _helpHidden = {};
   final Set<String> _refreshNow = {};
+
+  /// The top-up page was opened: until this time ask on every return.
+  final Map<String, DateTime> _topupUntil = {};
 
   /// Found to be bought elsewhere: hidden when the app is opened again.
   final Set<String> _hideLater = {};
@@ -170,8 +231,11 @@ class EsimTrafficService extends ChangeNotifier {
           iccid,
           () => EsimTraffic.fromJson(value as Map<String, dynamic>),
         );
-        // Saved by an older version: get the APN before it is needed.
-        if (_saved[iccid]!.apn == null) _refreshNow.add(iccid);
+        // Saved by an older version: get what it did not know.
+        final t = _saved[iccid]!;
+        if (t.apn == null || t.topup == null || t.flag == null) {
+          _refreshNow.add(iccid);
+        }
       });
     } catch (e) {
       _log.warning('Could not read saved balances: ${e.runtimeType}');
@@ -279,6 +343,10 @@ class EsimTrafficService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The person went to the top-up page: the balance may change soon.
+  void topupOpened(String iccid) =>
+      _topupUntil[_clean(iccid)] = DateTime.now().add(topupWatch);
+
   /// Opening the app: only eSIMs the user has asked about before.
   Future<void> refreshIfStale(
     String iccid, {
@@ -290,6 +358,10 @@ class EsimTrafficService extends ChangeNotifier {
     final saved = _saved[key];
     if (saved == null) return;
     final now = DateTime.now();
+    if (_topupUntil[key]?.isAfter(now) ?? false) {
+      await load(iccid, reminder: reminder);
+      return;
+    }
     if (saved.stateAt(now) == 'expired' || saved.state == 'cancelled') return;
     if (now.difference(saved.fetchedAt) < refreshEvery &&
         !_refreshNow.contains(key)) {
@@ -327,7 +399,16 @@ class EsimTrafficService extends ChangeNotifier {
       final json =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       if (json['ok'] == true) {
-        final fresh = EsimTraffic.fromJson(json);
+        // No link in the answer: this eSIM cannot be topped up.
+        final fresh = EsimTraffic.fromJson({
+          'topup': '',
+          'place': '',
+          'flag': '',
+          ...json,
+        });
+        if (fresh.total > (_saved[key]?.total ?? fresh.total)) {
+          _topupUntil.remove(key);
+        }
         _saved[key] = fresh;
         _refreshNow.remove(key);
         await _store();
@@ -389,6 +470,7 @@ class EsimTrafficService extends ChangeNotifier {
     _failed.remove(key);
     await setHidden(iccid, false);
     await setHelpHidden(iccid, false);
+    _topupUntil.remove(key);
     if (_saved.remove(key) == null) return;
     await _store();
     await _reminders.cancelEsimCardReminder(reminderId(key));

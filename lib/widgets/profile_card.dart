@@ -16,6 +16,8 @@ import '../services/profile_size_prediction_service.dart';
 import '../plugins/plugin_manager.dart';
 import 'profile_card_bottom.dart';
 import 'esimcard_traffic_strip.dart';
+import '../services/esim_traffic_service.dart';
+import '../utils/esimcard_title.dart';
 import '../utils/profile_redaction.dart';
 
 class _Base64ImageCache {
@@ -67,7 +69,6 @@ class ProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final displayName = ProfileRedaction.displayName(profile);
     final displayIccid = ProfileRedaction.redactIccid(profile.iccid);
     final displayTags = ProfileRedaction.tags(profile.tags);
     final operatorSummary = ProfileRedaction.operatorSummary(profile);
@@ -119,19 +120,34 @@ class ProfileCard extends StatelessWidget {
                                     children: [
                                       Row(
                                         children: [
-                                          _buildFlagWidget(theme),
+                                          ListenableBuilder(
+                                            listenable:
+                                                EsimTrafficService.instance,
+                                            builder: (context, _) =>
+                                                _buildFlagWidget(theme),
+                                          ),
                                           const SizedBox(width: 6),
                                           Flexible(
-                                            child: Text(
-                                              displayName,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: isCompact ? 14 : 16,
-                                                color:
-                                                    theme.colorScheme.onSurface,
+                                            // The plan name comes with the
+                                            // data balance.
+                                            child: ListenableBuilder(
+                                              listenable:
+                                                  EsimTrafficService.instance,
+                                              builder: (context, _) => Text(
+                                                EsimCardTitle.card(
+                                                  context,
+                                                  profile,
+                                                ),
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: isCompact ? 14 : 16,
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurface,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
                                           if (profile.profileClass == 0) ...[
@@ -269,6 +285,7 @@ class ProfileCard extends StatelessWidget {
                           key: ValueKey('traffic-${profile.iccid}'),
                           iccid: profile.iccid,
                           name: profile.displayName,
+                          renamed: EsimCardTitle.renamed(profile),
                           enabled: profile.enabled,
                         ),
                     ],
@@ -342,6 +359,7 @@ class ProfileCard extends StatelessWidget {
       );
     }
 
+    final trip = EsimCardTitle.flagAsset(profile);
     return Container(
       width: width,
       height: height,
@@ -357,18 +375,26 @@ class ProfileCard extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: CachedNetworkImage(
-          imageUrl: ProfileRedaction.flagUrl(profile),
-          fit: BoxFit.cover,
-          errorWidget: (context, url, error) => Icon(
-            Icons.flag_outlined,
-            size: isCompact ? 12 : 14,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-          ),
-        ),
+        child: trip == null
+            ? _issuerFlag(theme)
+            : Image.asset(
+                trip,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stack) => _issuerFlag(theme),
+              ),
       ),
     );
   }
+
+  Widget _issuerFlag(ThemeData theme) => CachedNetworkImage(
+    imageUrl: ProfileRedaction.flagUrl(profile),
+    fit: BoxFit.cover,
+    errorWidget: (context, url, error) => Icon(
+      Icons.flag_outlined,
+      size: isCompact ? 12 : 14,
+      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+    ),
+  );
 
   Widget _buildTagChip(ProfileTag tag, ThemeData theme, BuildContext context) {
     if (tag is DateTag) {

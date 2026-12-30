@@ -15,6 +15,9 @@ class EsimCardTrafficStrip extends StatefulWidget {
   final String iccid;
   final String name;
 
+  /// The person gave this name: the reminder uses it, not "Турция, 1 ГБ".
+  final bool renamed;
+
   /// Only one eSIM of the module is on, so the steps are shown once.
   final bool enabled;
 
@@ -24,6 +27,7 @@ class EsimCardTrafficStrip extends StatefulWidget {
     super.key,
     required this.iccid,
     required this.name,
+    this.renamed = false,
     this.enabled = false,
   });
 
@@ -96,10 +100,11 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     }
     final time = _time(t.until!);
     final day = _day(t.updated ?? t.fetchedAt);
+    final name = _ru && !widget.renamed ? t.title ?? widget.name : widget.name;
     return (
       title: _ru
-          ? 'eSIM ${widget.name} заканчивается завтра в $time'
-          : 'eSIM ${widget.name} ends tomorrow at $time',
+          ? 'eSIM $name заканчивается завтра в $time'
+          : 'eSIM $name ends tomorrow at $time',
       body: t.daily
           ? (_ru
                 ? 'Израсходовано всего ${_volume(t.used)} на $day'
@@ -455,9 +460,29 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
       _ => '${_ru ? 'Остаток' : 'Left'}: ${_volume(t.total)}',
     };
 
+    final topup = t.topupAt(now);
+
     // Nothing to open here: the link is in the row itself.
     if (state == 'used' || state == 'expired') {
-      return _frame(theme, title: title, color: primary, trailing: _buy(theme));
+      return _frame(
+        theme,
+        title: title,
+        color: primary,
+        trailing: topup == null
+            ? _buy(theme)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // The page does not open through the eSIM without data.
+                  Text(_ru ? 'нужен Wi\u2011Fi' : 'needs Wi\u2011Fi', style: small),
+                  _topup(
+                    theme,
+                    topup,
+                    padding: const EdgeInsetsDirectional.fromSTEB(8, 9, 16, 10),
+                  ),
+                ],
+              ),
+      );
     }
 
     final Widget body;
@@ -467,7 +492,15 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
         style: small,
       );
     } else if (state == 'active') {
-      body = _active(theme, small, t, low: low, rest: rest, loading: loading);
+      body = _active(
+        theme,
+        small,
+        t,
+        low: low,
+        rest: rest,
+        loading: loading,
+        topup: topup,
+      );
     } else {
       body = Row(
         children: [
@@ -509,7 +542,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
         if (_open) _refresh();
       },
       body: _open ? body : null,
-      endsWithLink: low,
+      endsWithLink: low || topup != null,
     );
   }
 
@@ -520,7 +553,9 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     required bool low,
     required String rest,
     required bool loading,
+    required Uri? topup,
   }) {
+    const linkPadding = EdgeInsetsDirectional.fromSTEB(0, 4, 24, 10);
     final color = low ? theme.colorScheme.error : theme.colorScheme.primary;
     final updated = t.updated;
     return Column(
@@ -568,13 +603,12 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
             _refreshButton(theme, loading),
           ],
         ),
-        if (low)
+        if (low || topup != null)
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: _buy(
-              theme,
-              padding: const EdgeInsetsDirectional.fromSTEB(0, 4, 24, 10),
-            ),
+            child: topup != null
+                ? _topup(theme, topup, padding: linkPadding)
+                : _buy(theme, padding: linkPadding),
           ),
       ],
     );
@@ -693,6 +727,17 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
         padding ?? const EdgeInsetsDirectional.fromSTEB(24, 9, 16, 10),
   );
 
+  /// Opens the page of this eSIM on the site: the amount and the payment are
+  /// there. Agreed with Anton 29.12.2026.
+  Widget _topup(
+    ThemeData theme,
+    Uri page, {
+    required EdgeInsetsGeometry padding,
+  }) => _link(theme, _ru ? 'Пополнить' : 'Top up', () {
+    _service.topupOpened(widget.iccid);
+    launchUrl(page, mode: LaunchMode.externalApplication);
+  }, padding: padding);
+
   /// Tappable text without any outline or pressed background.
   Widget _plain({required VoidCallback? onTap, required Widget child}) =>
       Semantics(
@@ -759,14 +804,31 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
               ),
             ),
           )
+        else if (trailing != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 16),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+                trailing,
+              ],
+            ),
+          )
         else
           _plain(
             // While loading the tap must not open the card menu behind the row.
             onTap: onTap ?? (loading ? () {} : null),
             child: Padding(
-              padding: trailing == null
-                  ? EdgeInsets.fromLTRB(16, 9, 16, body == null ? 10 : 3)
-                  : const EdgeInsets.only(left: 16),
+              padding: EdgeInsets.fromLTRB(16, 9, 16, body == null ? 10 : 3),
               child: Row(
                 children: [
                   Expanded(
@@ -779,10 +841,8 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
                       ),
                     ),
                   ),
-                  if (trailing == null) const SizedBox(width: 8),
-                  if (trailing != null)
-                    trailing
-                  else if (loading)
+                  const SizedBox(width: 8),
+                  if (loading)
                     const LoadingSpinner(size: 14, strokeWidth: 2)
                   else
                     Icon(
