@@ -1,8 +1,8 @@
 name: EsimCard Google Play bundle
 
 # Builds the Android App Bundle (.aab) for Google Play.
-# Gradle signs it with the community key; before uploading to Play Console the
-# bundle is re-signed locally with the EsimCard upload key (kept out of the repo).
+# Gradle signs it with the community key, then the bundle is re-signed with the
+# EsimCard upload key from the repository secrets.
 # Google Play then signs the delivered APKs with the community key
 # (SHA-1 C47350C7...AD73, uploaded via PEPK), which matches the chips' ARA-M.
 on:
@@ -74,6 +74,31 @@ jobs:
             "dist/EsimCard-${VERSION//+/-}.aab"
           ls -la dist
 
+      # Google Play accepts only bundles signed with the upload key. The key and
+      # its password live in the repository secrets.
+      - name: Sign with the upload key
+        env:
+          UPLOAD_KEY: ${{ secrets.PLAY_UPLOAD_KEY }}
+          UPLOAD_PASSWORD: ${{ secrets.PLAY_UPLOAD_PASSWORD }}
+        run: |
+          if [ -z "$UPLOAD_KEY" ] || [ -z "$UPLOAD_PASSWORD" ]; then
+            echo "::error::PLAY_UPLOAD_KEY or PLAY_UPLOAD_PASSWORD is not set"; exit 1
+          fi
+          KEY="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$UPLOAD_KEY" | tr -d '\r\n ' | base64 -d > "$KEY"
+          LIST="$(keytool -list -v -keystore "$KEY" -storepass:env UPLOAD_PASSWORD)" \
+            || { echo "::error::The key file or the password does not fit"; exit 1; }
+          ALIAS="$(sed -n 's/^Alias name: //p' <<<"$LIST" | head -1)"
+          grep -E 'SHA1:|SHA256:' <<<"$LIST"
+          AAB="$(ls dist/*.aab)"
+          zip -q -d "$AAB" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || true
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$KEY" \
+            -storepass:env UPLOAD_PASSWORD "$AAB" "$ALIAS" > /dev/null
+          jarsigner -verify "$AAB" | grep -q 'jar verified'
+          echo "Certificate in the bundle:"
+          keytool -printcert -jarfile "$AAB" | grep -E 'SHA1:|SHA256:'
+
       - uses: actions/upload-artifact@v4
         with:
           name: EsimCard-play-bundle
@@ -91,5 +116,5 @@ jobs:
           else
             gh release create "$TAG" dist/*.aab --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "Google Play bundle ${VERSION}" \
-              --notes "App Bundle for Google Play (community key signature, re-signed with the upload key before upload)."
+              --notes "App Bundle for Google Play, signed with the upload key. Ready for Play Console."
           fi
