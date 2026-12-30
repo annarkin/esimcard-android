@@ -18,6 +18,12 @@ on:
 permissions:
   contents: write
 
+# Published builds go one after another: on 30.12.2026 two uploads at once left
+# an empty APK on the site. Pull request builds do not wait.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.run_id) || 'esimcard-publish' }}
+  cancel-in-progress: false
+
 env:
   FLUTTER_VERSION: 3.47.2
   CARGOKIT_TOOLCHAIN: 1.99.1
@@ -134,6 +140,7 @@ jobs:
       # https://easyeuicc.ru/download/EsimCard.apk (always the newest version).
       # Needs repo secrets FTP_HOST, FTP_USER, FTP_PASSWORD; skipped if they are not set.
       - name: Upload APK to easyeuicc.ru hosting
+        timeout-minutes: 12
         if: github.ref == 'refs/heads/esimcard' || startsWith(github.ref, 'refs/tags/esimcard-v')
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
@@ -154,16 +161,24 @@ jobs:
             set ftp:ssl-allow yes;
             set ssl:verify-certificate no;
             set net:max-retries 3;
+            set net:timeout 60;
             mkdir -p -f $FTP_DIR;
             cd $FTP_DIR;
-            put dist/EsimCard.apk -o EsimCard.apk.tmp;
+            put dist/EsimCard.apk -o EsimCard.apk.$GITHUB_RUN_ID.tmp;
             rm -f EsimCard.apk;
-            mv EsimCard.apk.tmp EsimCard.apk;
-            put dist/EsimCard-armeabi-v7a.apk -o EsimCard-armeabi-v7a.apk.tmp;
+            mv EsimCard.apk.$GITHUB_RUN_ID.tmp EsimCard.apk;
+            put dist/EsimCard-armeabi-v7a.apk -o EsimCard-armeabi-v7a.apk.$GITHUB_RUN_ID.tmp;
             rm -f EsimCard-armeabi-v7a.apk;
-            mv EsimCard-armeabi-v7a.apk.tmp EsimCard-armeabi-v7a.apk;
+            mv EsimCard-armeabi-v7a.apk.$GITHUB_RUN_ID.tmp EsimCard-armeabi-v7a.apk;
             put dist/SHA256SUMS.txt -o SHA256SUMS.txt;
             put dist/version.txt -o version.txt;
             bye
           "
-          curl -sSfI "$PUBLIC_URL" | grep -iE '^(HTTP|content-type|content-length)'
+          # What people download must be exactly what was built.
+          for F in EsimCard.apk EsimCard-armeabi-v7a.apk; do
+            curl -sSf --retry 3 --max-time 180 -o /tmp/site.apk "${PUBLIC_URL%/*}/$F?check=$GITHUB_RUN_ID"
+            if ! cmp -s /tmp/site.apk "dist/$F"; then
+              echo "::error::$F on the site differs from the build ($(stat -c %s /tmp/site.apk) bytes)"; exit 1
+            fi
+            echo "$F on the site: $(stat -c %s /tmp/site.apk) bytes, same as the build"
+          done
