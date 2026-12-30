@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../utils/site_page.dart';
 import '../services/esim_traffic_service.dart';
 import '../services/sim_settings_service.dart';
 import '../settings/app_settings.dart';
@@ -314,10 +314,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
             _link(
               theme,
               _ru ? 'Подробная инструкция' : 'Detailed guide',
-              () => launchUrl(
-                Uri.parse(EsimCardTrafficStrip.guideUrl),
-                mode: LaunchMode.externalApplication,
-              ),
+              () => SitePage.open(Uri.parse(EsimCardTrafficStrip.guideUrl)),
               padding: const EdgeInsetsDirectional.fromSTEB(0, 5, 8, 6),
             ),
             Padding(
@@ -719,10 +716,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
   Widget _buy(ThemeData theme, {EdgeInsetsGeometry? padding}) => _link(
     theme,
     _ru ? 'Купить ещё' : 'Buy more',
-    () => launchUrl(
-      Uri.parse(EsimCardSupportBar.tariffsUrl),
-      mode: LaunchMode.externalApplication,
-    ),
+    () => SitePage.open(Uri.parse(EsimCardSupportBar.tariffsUrl)),
     padding:
         padding ?? const EdgeInsetsDirectional.fromSTEB(24, 9, 16, 10),
   );
@@ -735,7 +729,7 @@ class _EsimCardTrafficStripState extends State<EsimCardTrafficStrip>
     required EdgeInsetsGeometry padding,
   }) => _link(theme, _ru ? 'Пополнить' : 'Top up', () {
     _service.topupOpened(widget.iccid);
-    launchUrl(page, mode: LaunchMode.externalApplication);
+    SitePage.open(page);
   }, padding: padding);
 
   /// Tappable text without any outline or pressed background.

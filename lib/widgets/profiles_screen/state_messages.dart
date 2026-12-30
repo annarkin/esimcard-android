@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart';
+import '../../utils/site_page.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../../settings/app_settings.dart';
@@ -840,10 +841,8 @@ class NoProfilesState extends StatelessWidget {
           context,
           icon: Icons.shopping_cart_outlined,
           label: ru ? 'Ещё нет eSIM? Купить' : 'No eSIM yet? Buy',
-          onPressed: () => launchUrl(
-            Uri.parse(EsimCardSupportBar.tariffsUrl),
-            mode: LaunchMode.externalApplication,
-          ),
+          onPressed: () =>
+              SitePage.open(Uri.parse(EsimCardSupportBar.tariffsUrl)),
         ),
         Text(
           ru

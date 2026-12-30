@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'state_messages.dart';
+import '../../utils/site_page.dart';
 import '../../pages/esimcard_compatibility_check_page.dart';
 import '../../utils/error_codes.dart';
 
@@ -143,10 +144,8 @@ class EsimCardSupportBar extends StatelessWidget {
     final theme = Theme.of(context);
     return Expanded(
       child: InkWell(
-        onTap: () => launchUrl(
-          Uri.parse(url),
-          mode: LaunchMode.externalApplication,
-        ),
+        // Telegram opens in Telegram, the shop over the app.
+        onTap: () => SitePage.open(Uri.parse(url)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
           // Large system font: shrink only when the label does not fit.
